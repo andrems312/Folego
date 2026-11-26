@@ -603,3 +603,102 @@ export function receberEntrada(
     },
   };
 }
+
+/* ======================================================================
+ * Configurações financeiras + onboarding — Entrega 2.9 / Etapa A
+ *
+ * Operações PURAS e imutáveis sobre `config`. NÃO criam movimentações: o saldo de
+ * abertura é o ponto de partida dateless de `saldoReal` (calculations.ts §2) — então
+ * configurá-lo é setar o campo, nunca lançar uma entrada (que teria data e
+ * duplicaria nos relatórios/Pulso). Só mexem em `config`; movimentações, pagamentos,
+ * recebimentos e reservas ficam intactos. Regra de ESCRITA estrita: inteiro e
+ * não-negativo (a validação de fronteira do schema segue permissiva para não
+ * rejeitar estados já persistidos — ver validation.ts).
+ * ==================================================================== */
+
+/** Inteiro em centavos, zero ou positivo (rejeita negativo, fração, NaN/Infinity). */
+function eInteiroNaoNegativo(valor: Centavos): boolean {
+  return Number.isInteger(valor) && valor >= 0;
+}
+
+/**
+ * Define o saldo de abertura (centavos; zero ou positivo). NÃO cria lançamentos —
+ * só atualiza `config.saldoAbertura`, preservando todo o resto do estado.
+ */
+export function definirSaldoAbertura(
+  e: EstadoFinanceiro,
+  valor: Centavos,
+): ResultadoOperacao {
+  if (!eInteiroNaoNegativo(valor)) {
+    return erro(
+      "VALOR_INVALIDO",
+      "O saldo de abertura precisa ser um valor inteiro em centavos, zero ou positivo.",
+    );
+  }
+  return {
+    ok: true,
+    estado: { ...e, config: { ...e.config, saldoAbertura: valor } },
+  };
+}
+
+/**
+ * Define a margem de segurança (centavos; zero ou positivo). Só atualiza
+ * `config.margemSeguranca`; o recálculo de "Livre pra usar"/Pulso é consequência
+ * natural (as funções de cálculo leem a config), não acontece aqui.
+ */
+export function definirMargemSeguranca(
+  e: EstadoFinanceiro,
+  valor: Centavos,
+): ResultadoOperacao {
+  if (!eInteiroNaoNegativo(valor)) {
+    return erro(
+      "VALOR_INVALIDO",
+      "A margem de segurança precisa ser um valor inteiro em centavos, zero ou positivo.",
+    );
+  }
+  return {
+    ok: true,
+    estado: { ...e, config: { ...e.config, margemSeguranca: valor } },
+  };
+}
+
+export interface DadosOnboarding {
+  saldoAbertura: Centavos;
+  margemSeguranca: Centavos;
+}
+
+/**
+ * Conclui o onboarding de forma ATÔMICA: valida saldo e margem (se qualquer um
+ * falhar, nada muda) e então grava a config e marca `onboardingConcluido = true`.
+ * NÃO cria lançamentos. Saldo e margem podem ser zero. Preserva movimentações e
+ * reservas.
+ */
+export function concluirOnboarding(
+  e: EstadoFinanceiro,
+  dados: DadosOnboarding,
+): ResultadoOperacao {
+  if (!eInteiroNaoNegativo(dados.saldoAbertura)) {
+    return erro(
+      "VALOR_INVALIDO",
+      "O saldo de abertura precisa ser um valor inteiro em centavos, zero ou positivo.",
+    );
+  }
+  if (!eInteiroNaoNegativo(dados.margemSeguranca)) {
+    return erro(
+      "VALOR_INVALIDO",
+      "A margem de segurança precisa ser um valor inteiro em centavos, zero ou positivo.",
+    );
+  }
+  return {
+    ok: true,
+    estado: {
+      ...e,
+      config: {
+        ...e.config,
+        saldoAbertura: dados.saldoAbertura,
+        margemSeguranca: dados.margemSeguranca,
+        onboardingConcluido: true,
+      },
+    },
+  };
+}

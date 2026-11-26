@@ -80,6 +80,10 @@ export const reservaSchema = z.object({
 export const configFinanceiraSchema = z.object({
   saldoAbertura: z.number().int(),
   margemSeguranca: z.number().int().nonnegative(),
+  // Opcional: estados persistidos anteriores não têm este campo. Mantém a
+  // compatibilidade de fronteira (não rejeita v1); o caminho de ESCRITA
+  // (operações de domínio) é que aplica as regras estritas de saldo/margem.
+  onboardingConcluido: z.boolean().optional(),
 });
 
 export const estadoFinanceiroSchema = z

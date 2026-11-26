@@ -63,6 +63,12 @@ export interface ConfigFinanceira {
   saldoAbertura: Centavos;
   /** Folga mínima que o app mantém de lado. Começa em 0. */
   margemSeguranca: Centavos;
+  /**
+   * Onboarding já concluído? Opcional por compatibilidade: estados persistidos
+   * anteriores não têm este campo (ausente/`false` = ainda não concluído). A
+   * migração (Etapa B) e o provider cuidarão do comportamento de primeiro uso.
+   */
+  onboardingConcluido?: boolean;
 }
 
 /** Estado financeiro completo — a entrada de todas as funções de cálculo. */
