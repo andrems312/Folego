@@ -212,6 +212,9 @@ describe("gating — ações só executam no estado 'pronto'", () => {
     expect(c.acoes.criarReserva({ nome: "Nova" }).ok).toBe(false);
     expect(c.acoes.editarReserva("r1", { nome: "X" }).ok).toBe(false);
     expect(c.acoes.excluirReserva("r1").ok).toBe(false);
+    expect(
+      c.acoes.concluirOnboarding({ saldoAbertura: 0, margemSeguranca: 0 }).ok,
+    ).toBe(false);
     expect(c.commits).toHaveLength(0);
     // Nenhum id gerado => os thunks do domínio nem rodaram (gating antes do domínio).
     expect(c.idsGerados()).toBe(0);
@@ -223,5 +226,35 @@ describe("gating — ações só executam no estado 'pronto'", () => {
     expect(r.ok).toBe(true);
     expect(c.commits).toHaveLength(1);
     expect(c.idsGerados()).toBe(1);
+  });
+
+  it("concluirOnboarding válido: grava config, marca onboarding e comita (sem lançamentos)", () => {
+    const c = cenario();
+    const r = c.acoes.concluirOnboarding({
+      saldoAbertura: 200_000,
+      margemSeguranca: 50_000,
+    });
+    expect(r.ok).toBe(true);
+    expect(c.commits).toHaveLength(1);
+    expect(c.atual().config).toMatchObject({
+      saldoAbertura: 200_000,
+      margemSeguranca: 50_000,
+      onboardingConcluido: true,
+    });
+    // Não cria movimentações; apenas ajusta o ponto de partida do saldoReal.
+    expect(c.atual().movimentacoes).toHaveLength(0);
+    expect(saldoReal(c.atual())).toBe(200_000);
+  });
+
+  it("concluirOnboarding com valor inválido NÃO comita (atomicidade)", () => {
+    const c = cenario();
+    const r = c.acoes.concluirOnboarding({
+      saldoAbertura: -1,
+      margemSeguranca: 0,
+    });
+    expect(r.ok).toBe(false);
+    if (!r.ok) expect(r.codigo).toBe("VALOR_INVALIDO");
+    expect(c.commits).toHaveLength(0);
+    expect(c.atual().config.onboardingConcluido).toBeUndefined();
   });
 });

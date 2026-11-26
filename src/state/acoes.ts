@@ -9,6 +9,7 @@
  */
 import {
   adicionarMovimentacao,
+  concluirOnboarding,
   criarReserva,
   editarMovimentacao,
   editarReserva,
@@ -24,6 +25,7 @@ import type {
   AlteracoesReserva,
   Centavos,
   CodigoErro,
+  DadosOnboarding,
   EstadoFinanceiro,
   NovaMovimentacao,
   NovaReserva,
@@ -49,6 +51,8 @@ export interface Acoes {
   criarReserva(dados: Omit<NovaReserva, "id">): ResultadoAcao;
   editarReserva(reservaId: string, alteracoes: AlteracoesReserva): ResultadoAcao;
   excluirReserva(reservaId: string): ResultadoAcao;
+  /** Conclui o onboarding: grava saldo/margem e marca o onboarding como concluído. */
+  concluirOnboarding(dados: DadosOnboarding): ResultadoAcao;
 }
 
 export function criarAcoes(
@@ -93,5 +97,7 @@ export function criarAcoes(
       executar(() => editarReserva(obterEstado(), reservaId, alteracoes)),
     excluirReserva: (reservaId) =>
       executar(() => excluirReserva(obterEstado(), reservaId)),
+    concluirOnboarding: (dados) =>
+      executar(() => concluirOnboarding(obterEstado(), dados)),
   };
 }

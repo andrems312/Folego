@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import { AppShell } from "@/components/layout/app-shell";
+import { GateOnboarding } from "@/components/onboarding/gate-onboarding";
 import { ToastProvider } from "@/components/ui/toast";
 import { EstadoFinanceiroProvider } from "@/state/estado-financeiro-provider";
 import "./globals.css";
@@ -43,7 +44,9 @@ export default function RootLayout({
       <body>
         <EstadoFinanceiroProvider>
           <ToastProvider>
-            <AppShell>{children}</AppShell>
+            <GateOnboarding>
+              <AppShell>{children}</AppShell>
+            </GateOnboarding>
           </ToastProvider>
         </EstadoFinanceiroProvider>
       </body>
