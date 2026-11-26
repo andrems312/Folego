@@ -1,4 +1,7 @@
 import { expect, test } from "@playwright/test";
+import { semearDemo } from "./_demo";
+
+test.beforeEach(({ page }) => semearDemo(page));
 
 test("a Visão geral carrega com a marca e o indicador principal", async ({
   page,
@@ -55,5 +58,6 @@ test("persiste o estado no localStorage (chave versionada) após hidratar", asyn
     window.localStorage.getItem("folego:estado:v1"),
   );
   expect(salvo).toBeTruthy();
-  expect(salvo).toContain('"versao":1');
+  // Após hidratar, o app regrava no formato atual (v2).
+  expect(salvo).toContain('"versao":2');
 });

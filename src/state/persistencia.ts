@@ -11,11 +11,17 @@
  */
 import { carregarEstadoFinanceiro, EstadoInvalidoError } from "@/domain";
 import type { EstadoFinanceiro } from "@/domain";
+import { migrarEnvelope, VERSAO_ESTADO } from "./migracoes";
 import type { StatusStore } from "./reducer";
 
-/** Chave versionada: trocar a versão invalida formatos antigos de forma controlada. */
+/**
+ * Slot de armazenamento FIXO. O nome é histórico ("v1"); a versão real do schema
+ * vive no campo `versao` do envelope e é migrada em lugar (ver `migracoes.ts`).
+ * Mantê-lo estável é o que preserva os dados de usuários existentes — trocar o
+ * nome da chave os tornaria invisíveis (pareceriam usuários novos).
+ */
 export const CHAVE_ESTADO = "folego:estado:v1";
-export const VERSAO_ESTADO = 1;
+export { VERSAO_ESTADO };
 
 interface Envelope {
   versao: number;
@@ -54,15 +60,16 @@ export function interpretarArmazenado(raw: string | null): ResultadoHidratacao {
   }
 
   const envelope = parsed as { versao?: unknown; estado?: unknown };
-  if (envelope.versao !== VERSAO_ESTADO) {
-    return {
-      tipo: "invalido",
-      mensagem: `Versão dos dados salvos incompatível (esperada v${VERSAO_ESTADO}).`,
-    };
+
+  // Normaliza a versão (migração in-place). Versão desconhecida => recuperação
+  // segura, sem sobrescrever nada.
+  const migrado = migrarEnvelope(envelope.versao, envelope.estado);
+  if (!migrado.ok) {
+    return { tipo: "invalido", mensagem: migrado.mensagem };
   }
 
   try {
-    const estado = carregarEstadoFinanceiro(envelope.estado);
+    const estado = carregarEstadoFinanceiro(migrado.estado);
     return { tipo: "ok", estado };
   } catch (e) {
     const detalhe =

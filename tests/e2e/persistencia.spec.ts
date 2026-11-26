@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { semearDemo } from "./_demo";
 
 const CHAVE = "folego:estado:v1";
 
@@ -65,6 +66,8 @@ test("B — dados inválidos: entra em recuperação e preserva o conteúdo orig
 test("C — falha de escrita: app funciona em memória e comunica a indisponibilidade", async ({
   page,
 }) => {
+  // Precisa do demo em memória (semeado ANTES de sabotar o setItem).
+  await semearDemo(page);
   // Sabota apenas o setItem (getItem continua funcionando).
   await page.addInitScript(() => {
     try {

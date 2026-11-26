@@ -1,4 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
+import { semearDemo } from "./_demo";
+
+test.beforeEach(({ page }) => semearDemo(page));
 
 /**
  * Etapa 2 (recebimento) — agora acionado pela folha de detalhe (Etapa D).

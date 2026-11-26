@@ -1,4 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
+import { semearDemo } from "./_demo";
+
+test.beforeEach(({ page }) => semearDemo(page));
 
 /**
  * Entrega 2.6 / Etapa 2 — Resumo do Pulso em /previsao.

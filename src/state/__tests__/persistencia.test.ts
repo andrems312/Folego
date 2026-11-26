@@ -16,8 +16,36 @@ describe("serialização versionada", () => {
     if (r.tipo === "ok") expect(r.estado).toEqual(estadoDemo);
   });
 
-  it("a chave é versionada", () => {
-    expect(CHAVE_ESTADO).toContain(`v${VERSAO_ESTADO}`);
+  it("o envelope serializado carrega a versão atual do schema", () => {
+    expect(VERSAO_ESTADO).toBe(2);
+    expect(serializarEstado(estadoDemo)).toContain(`"versao":${VERSAO_ESTADO}`);
+  });
+
+  it("a chave de armazenamento é um slot estável (preserva dados entre versões)", () => {
+    expect(CHAVE_ESTADO).toBe("folego:estado:v1");
+  });
+});
+
+describe("interpretarArmazenado — migração e versões", () => {
+  it("estado v2 é carregado normalmente", () => {
+    const raw = JSON.stringify({ versao: 2, estado: estadoDemo });
+    const r = interpretarArmazenado(raw);
+    expect(r.tipo).toBe("ok");
+    if (r.tipo === "ok") expect(r.estado).toEqual(estadoDemo);
+  });
+
+  it("estado v1 é migrado, marca onboarding e preserva os dados", () => {
+    // estadoDemo não tem onboardingConcluido: representa um estado v1 real.
+    const raw = JSON.stringify({ versao: 1, estado: estadoDemo });
+    const r = interpretarArmazenado(raw);
+    expect(r.tipo).toBe("ok");
+    if (r.tipo === "ok") {
+      expect(r.estado.config.onboardingConcluido).toBe(true);
+      expect(r.estado.config.saldoAbertura).toBe(estadoDemo.config.saldoAbertura);
+      expect(r.estado.config.margemSeguranca).toBe(estadoDemo.config.margemSeguranca);
+      expect(r.estado.movimentacoes).toEqual(estadoDemo.movimentacoes);
+      expect(r.estado.reservas).toEqual(estadoDemo.reservas);
+    }
   });
 });
 

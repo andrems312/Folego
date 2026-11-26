@@ -9,7 +9,6 @@ import {
   useReducer,
   useRef,
 } from "react";
-import { estadoDemo } from "@/demo/fixtures";
 import { projetarCaixa, resumoFinanceiro } from "@/domain";
 import type {
   EstadoFinanceiro,
@@ -18,6 +17,7 @@ import type {
 } from "@/domain";
 import { gerarId } from "@/lib/id";
 import { criarAcoes, type Acoes } from "./acoes";
+import { ESTADO_INICIAL_VAZIO } from "./estado-inicial";
 import {
   CHAVE_ESTADO,
   devePersistir,
@@ -25,13 +25,6 @@ import {
   serializarEstado,
 } from "./persistencia";
 import { estadoInicialStore, reducer, type StatusStore } from "./reducer";
-
-/** Estado "do zero", usado pela recuperação explícita (não é o seed de demonstração). */
-const ESTADO_VAZIO: EstadoFinanceiro = {
-  config: { saldoAbertura: 0, margemSeguranca: 0 },
-  movimentacoes: [],
-  reservas: [],
-};
 
 interface ContextoFinanceiro {
   status: StatusStore;
@@ -49,7 +42,7 @@ const Ctx = createContext<ContextoFinanceiro | null>(null);
 
 export function EstadoFinanceiroProvider({
   children,
-  seed = estadoDemo,
+  seed = ESTADO_INICIAL_VAZIO,
 }: {
   children: React.ReactNode;
   seed?: EstadoFinanceiro;
@@ -113,8 +106,8 @@ export function EstadoFinanceiroProvider({
   );
 
   const recomecar = useCallback(() => {
-    estadoRef.current = ESTADO_VAZIO;
-    dispatch({ type: "RECOMECAR", estado: ESTADO_VAZIO });
+    estadoRef.current = ESTADO_INICIAL_VAZIO;
+    dispatch({ type: "RECOMECAR", estado: ESTADO_INICIAL_VAZIO });
   }, []);
 
   const resumo = useMemo(() => resumoFinanceiro(store.estado), [store.estado]);
