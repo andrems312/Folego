@@ -28,6 +28,21 @@ async function semearVazio(page: Page): Promise<void> {
   );
 }
 
+// Semeia diretamente um envelope v3 (com `categorias` explícitas) — necessário para
+// cenários com categoria inativa, que a migração a partir de v1/v2 não produz.
+async function semearEstadoV3(page: Page, estado: unknown): Promise<void> {
+  await page.addInitScript(
+    (dados) => {
+      try {
+        window.localStorage.setItem(dados.chave, dados.valor);
+      } catch {
+        /* ignore */
+      }
+    },
+    { chave: CHAVE, valor: JSON.stringify({ versao: 3, estado }) },
+  );
+}
+
 async function abrirFolhaDesktop(page: Page): Promise<void> {
   await page.getByRole("button", { name: "Lançar" }).click();
   await expect(page.getByRole("dialog")).toBeVisible();
@@ -184,6 +199,61 @@ test("foco retorna ao botão que abriu a folha ao fechar (Escape)", async ({
 
   // E retorna ao botão que a abriu.
   await expect(gatilho).toBeFocused();
+});
+
+test("novo lançamento oferece só categorias ativas compatíveis com o tipo", async ({
+  page,
+}) => {
+  await semearVazio(page); // estado vazio → categorias iniciais (todas ativas)
+  await page.goto("/movimentacoes");
+  await abrirFolhaDesktop(page);
+
+  const select = page.getByLabel("Categoria");
+  // Entrada é o tipo padrão: só "Serviços prestados".
+  await expect(select.locator("option[value='servicos']")).toHaveCount(1);
+  await expect(select.locator("option[value='materiais']")).toHaveCount(0);
+  await expect(select.locator("option[value='retirada']")).toHaveCount(0);
+
+  // Saída: categorias de saída aparecem; a de entrada some (não mistura tipos).
+  await page.getByRole("button", { name: "Saída", exact: true }).click();
+  await expect(select.locator("option[value='materiais']")).toHaveCount(1);
+  await expect(select.locator("option[value='ferramentas']")).toHaveCount(1);
+  await expect(select.locator("option[value='servicos']")).toHaveCount(0);
+
+  // Retirada: só "Retirada pessoal".
+  await page.getByRole("button", { name: "Retirada", exact: true }).click();
+  await expect(select.locator("option[value='retirada']")).toHaveCount(1);
+  await expect(select.locator("option[value='materiais']")).toHaveCount(0);
+});
+
+test("novo lançamento não oferece categoria inativa", async ({ page }) => {
+  await semearEstadoV3(page, {
+    config: { saldoAbertura: 0, margemSeguranca: 0, onboardingConcluido: true },
+    reservas: [],
+    categorias: [
+      { id: "servicos", nome: "Serviços prestados", tipo: "entrada", ativa: true },
+      { id: "materiais", nome: "Materiais", tipo: "saida", ativa: false }, // inativa
+      { id: "ferramentas", nome: "Ferramentas", tipo: "saida", ativa: true },
+      { id: "retirada", nome: "Retirada pessoal", tipo: "retirada", ativa: true },
+    ],
+    movimentacoes: [],
+  });
+  await page.goto("/movimentacoes");
+  await abrirFolhaDesktop(page);
+  await page.getByRole("button", { name: "Saída", exact: true }).click();
+
+  const select = page.getByLabel("Categoria");
+  await expect(select.locator("option[value='materiais']")).toHaveCount(0); // inativa fora
+  await expect(select.locator("option[value='ferramentas']")).toHaveCount(1); // ativa presente
+
+  // Salvar sem tocar na categoria: o default assume a 1ª ATIVA do tipo (não a inativa).
+  await page.getByLabel("Valor").fill("20,00");
+  await page.getByLabel("Descrição (opcional)").fill("Nova saída e2e");
+  await page.getByRole("button", { name: "Salvar lançamento" }).click();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  const linha = page.locator("li", { hasText: "Nova saída e2e" });
+  await expect(linha.getByText(/Ferramentas/)).toBeVisible(); // 1ª (e única) ativa de saída
+  await expect(linha.getByText(/Materiais/)).toHaveCount(0); // a inativa não foi usada
 });
 
 test("fluxo mobile: abre pela barra inferior e cria, sem overflow", async ({

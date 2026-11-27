@@ -5,13 +5,13 @@ test.beforeEach(({ page }) => semearDemo(page));
 
 /**
  * Etapa C (edição) — agora acionada pela folha de detalhe (Etapa D).
- * Seed: m1 "Instalação elétrica" (recebida — valor bloqueado); m4 "Material"
+ * Seed: m2 "Combustível da semana" (saída realizada — valor bloqueado); m4 "Material"
  * (pendente — valor editável; reduzir p/ R$ 1.000,00 leva o livre a R$ 1.480,00).
  */
 
 const CHAVE = "folego:estado:v1";
 
-const REALIZADA = "Instalação elétrica"; // m1
+const SAIDA_REALIZADA = "Combustível da semana"; // m2 (saída realizada — valor bloqueado)
 const CONTA = "Material"; // m4
 const PREVISTA = "Serviço concluído"; // m5
 
@@ -26,6 +26,33 @@ async function semearEstado(page: Page, estado: unknown): Promise<void> {
     },
     { chave: CHAVE, valor: JSON.stringify({ versao: 1, estado }) },
   );
+}
+
+// Semeia diretamente um envelope v3 (com `categorias` explícitas) — necessário para
+// cenários com categoria inativa, que a migração a partir de v1/v2 não produz.
+async function semearEstadoV3(page: Page, estado: unknown): Promise<void> {
+  await page.addInitScript(
+    (dados) => {
+      try {
+        window.localStorage.setItem(dados.chave, dados.valor);
+      } catch {
+        /* ignore */
+      }
+    },
+    { chave: CHAVE, valor: JSON.stringify({ versao: 3, estado }) },
+  );
+}
+
+// Catálogo-base com uma categoria de saída (materiais) INATIVA, para os cenários F3.
+function categoriasComMateriaisInativa() {
+  return [
+    { id: "servicos", nome: "Serviços prestados", tipo: "entrada", ativa: true },
+    { id: "materiais", nome: "Materiais", tipo: "saida", ativa: false },
+    { id: "deslocamento", nome: "Deslocamento/combustível", tipo: "saida", ativa: true },
+    { id: "ferramentas", nome: "Ferramentas", tipo: "saida", ativa: true },
+    { id: "impostos", nome: "Impostos", tipo: "saida", ativa: true },
+    { id: "retirada", nome: "Retirada pessoal", tipo: "retirada", ativa: true },
+  ];
 }
 
 function heroLivre(page: Page) {
@@ -62,27 +89,118 @@ test("edita informações não-financeiras de uma realizada; valor fica bloquead
   page,
 }) => {
   await page.goto("/movimentacoes");
-  const ed = await abrirEdicao(page, REALIZADA);
+  const ed = await abrirEdicao(page, SAIDA_REALIZADA);
 
   await expect(ed.getByText(/não pode ser alterado/i)).toBeVisible();
   await expect(ed.locator("#valor-edicao")).toHaveCount(0);
 
+  // Troca entre categorias ATIVAS do mesmo tipo (saída): deslocamento → ferramentas.
   await ed.getByLabel("Categoria").selectOption({ value: "ferramentas" });
-  await ed.getByLabel("Descrição (opcional)").fill("Instalação revisada");
+  await ed.getByLabel("Descrição (opcional)").fill("Combustível revisado");
   await ed.getByRole("button", { name: "Salvar alterações" }).click();
 
   await expect(page.getByRole("dialog")).toHaveCount(0);
   await expect(page.getByText("Lançamento atualizado.")).toBeVisible();
 
-  const linha = page.locator("li", { hasText: "Instalação revisada" });
+  const linha = page.locator("li", { hasText: "Combustível revisado" });
   await expect(linha).toBeVisible();
   await expect(linha.getByText(/Ferramentas/)).toBeVisible();
 
+  // Edição não-financeira não altera o saldo em conta.
   await page.getByRole("link", { name: "Visão geral" }).first().click();
   await expect(naContaHoje(page)).toHaveText(/4\.280,00/);
   await page.reload();
   await page.getByRole("link", { name: "Movimentações" }).first().click();
-  await expect(page.getByText("Instalação revisada")).toBeVisible();
+  await expect(page.getByText("Combustível revisado")).toBeVisible();
+});
+
+test("edição de uma saída oferece só categorias de saída (não mistura tipos)", async ({
+  page,
+}) => {
+  await page.goto("/movimentacoes");
+  const ed = await abrirEdicao(page, CONTA); // m4 "Material" — saída pendente
+
+  const select = ed.getByLabel("Categoria");
+  // Categorias de saída disponíveis.
+  await expect(select.locator("option[value='materiais']")).toHaveCount(1);
+  await expect(select.locator("option[value='deslocamento']")).toHaveCount(1);
+  await expect(select.locator("option[value='ferramentas']")).toHaveCount(1);
+  await expect(select.locator("option[value='impostos']")).toHaveCount(1);
+  // Categorias de outros tipos NÃO aparecem.
+  await expect(select.locator("option[value='servicos']")).toHaveCount(0);
+  await expect(select.locator("option[value='retirada']")).toHaveCount(0);
+});
+
+test("movimentação com categoria inativa: continua selecionada, visível e editável sem perder a categoria", async ({
+  page,
+}) => {
+  await semearEstadoV3(page, {
+    config: { saldoAbertura: 0, margemSeguranca: 0, onboardingConcluido: true },
+    reservas: [],
+    categorias: categoriasComMateriaisInativa(),
+    movimentacoes: [
+      {
+        id: "x1",
+        tipo: "saida",
+        valor: 10_000,
+        data: "2026-03-10",
+        categoriaId: "materiais", // categoria agora INATIVA
+        status: "pendente",
+        descricao: "Compra antiga",
+      },
+    ],
+  });
+  await page.goto("/movimentacoes");
+  const ed = await abrirEdicao(page, "Compra antiga");
+
+  const select = ed.getByLabel("Categoria");
+  // A categoria inativa atual permanece SELECIONADA e presente como opção.
+  await expect(select).toHaveValue("materiais");
+  await expect(select.locator("option[value='materiais']")).toHaveCount(1);
+  // As ativas do tipo também estão disponíveis para uma eventual troca.
+  await expect(select.locator("option[value='ferramentas']")).toHaveCount(1);
+
+  // Editar outro campo NÃO força trocar a categoria inativa: o registro é preservado.
+  await ed.getByLabel("Descrição (opcional)").fill("Compra antiga revisada");
+  await ed.getByRole("button", { name: "Salvar alterações" }).click();
+
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await expect(page.getByText("Lançamento atualizado.")).toBeVisible();
+
+  const linha = page.locator("li", { hasText: "Compra antiga revisada" });
+  await expect(linha).toBeVisible();
+  await expect(linha.getByText(/Materiais/)).toBeVisible(); // categoria preservada
+});
+
+test("troca de uma categoria inativa por uma ativa compatível é aplicada", async ({
+  page,
+}) => {
+  await semearEstadoV3(page, {
+    config: { saldoAbertura: 0, margemSeguranca: 0, onboardingConcluido: true },
+    reservas: [],
+    categorias: categoriasComMateriaisInativa(),
+    movimentacoes: [
+      {
+        id: "x1",
+        tipo: "saida",
+        valor: 10_000,
+        data: "2026-03-10",
+        categoriaId: "materiais", // inativa
+        status: "pendente",
+        descricao: "Compra a recategorizar",
+      },
+    ],
+  });
+  await page.goto("/movimentacoes");
+  const ed = await abrirEdicao(page, "Compra a recategorizar");
+
+  // O usuário escolhe uma categoria ATIVA e compatível (saída): ferramentas.
+  await ed.getByLabel("Categoria").selectOption({ value: "ferramentas" });
+  await ed.getByRole("button", { name: "Salvar alterações" }).click();
+
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  const linha = page.locator("li", { hasText: "Compra a recategorizar" });
+  await expect(linha.getByText(/Ferramentas/)).toBeVisible();
 });
 
 test("edita o valor de uma conta pendente; resumo reage e persiste", async ({

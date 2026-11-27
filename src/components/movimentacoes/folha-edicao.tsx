@@ -1,12 +1,17 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Sheet } from "@/components/ui/sheet";
 import { useToast } from "@/components/ui/toast";
-import { estaQuitada, formatBRL, formatNumero } from "@/domain";
+import {
+  categoriasAtivasDoTipo,
+  estaQuitada,
+  formatBRL,
+  formatNumero,
+  resolverNomeCategoria,
+} from "@/domain";
 import type { FormaPagamento, Movimentacao, MovimentacaoTipo } from "@/domain";
-import { CATEGORIAS_PADRAO, nomeCategoria } from "@/lib/categorias";
 import { cn } from "@/lib/cn";
 import { construirAlteracoes, type CamposEdicao } from "@/lib/edicao";
 import {
@@ -14,7 +19,7 @@ import {
   mensagemDeErro,
   type GuardaEnvio,
 } from "@/lib/lancamento";
-import { useAcoes } from "@/state/estado-financeiro-provider";
+import { useAcoes, useFinanceiro } from "@/state/estado-financeiro-provider";
 
 const TIPO_LABEL: Record<MovimentacaoTipo, string> = {
   entrada: "Entrada",
@@ -72,6 +77,7 @@ function FormularioEdicao({
 }) {
   const acoes = useAcoes();
   const toast = useToast();
+  const { estado } = useFinanceiro();
 
   // D6: valor não editável quando totalmente realizada (helper do domínio).
   const valorBloqueado = estaQuitada(movimentacao);
@@ -90,13 +96,20 @@ function FormularioEdicao({
   const guardaRef = useRef<GuardaEnvio | null>(null);
   if (!guardaRef.current) guardaRef.current = criarGuardaEnvio();
 
-  // Garante que a categoria atual seja selecionável, mesmo se fora do catálogo.
-  const categorias = CATEGORIAS_PADRAO.some((c) => c.id === movimentacao.categoriaId)
-    ? CATEGORIAS_PADRAO
-    : [
-        { id: movimentacao.categoriaId, nome: nomeCategoria(movimentacao.categoriaId) },
-        ...CATEGORIAS_PADRAO,
-      ];
+  // Oferece as categorias ATIVAS do tipo da movimentação (F3). A categoria atual é
+  // sempre preservada como opção selecionável — mesmo inativa, de outro tipo ou fora
+  // do catálogo — para não forçar troca ao editar outros campos nem perder o registro.
+  const categorias: { id: string; nome: string }[] = useMemo(() => {
+    const ativas = categoriasAtivasDoTipo(estado.categorias, movimentacao.tipo);
+    if (ativas.some((c) => c.id === movimentacao.categoriaId)) return ativas;
+    return [
+      {
+        id: movimentacao.categoriaId,
+        nome: resolverNomeCategoria(estado.categorias, movimentacao.categoriaId),
+      },
+      ...ativas,
+    ];
+  }, [estado.categorias, movimentacao.tipo, movimentacao.categoriaId]);
 
   function onSubmit(e: React.FormEvent) {
     e.preventDefault();

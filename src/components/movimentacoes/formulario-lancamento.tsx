@@ -1,9 +1,8 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { useToast } from "@/components/ui/toast";
-import { CATEGORIAS_PADRAO } from "@/lib/categorias";
 import { cn } from "@/lib/cn";
 import {
   construirNovaMovimentacao,
@@ -12,6 +11,7 @@ import {
   type GuardaEnvio,
 } from "@/lib/lancamento";
 import { useAcoes, useFinanceiro } from "@/state/estado-financeiro-provider";
+import { categoriasAtivasDoTipo } from "@/domain";
 import type {
   FormaPagamento,
   MovimentacaoStatus,
@@ -25,11 +25,18 @@ function hojeLocal(): string {
   return `${d.getFullYear()}-${mes}-${dia}`;
 }
 
-const CATEGORIA_PADRAO: Record<MovimentacaoTipo, string> = {
-  entrada: "servicos",
-  saida: "materiais",
-  retirada: "retirada",
-};
+/**
+ * Default de categoria para um tipo: a PRIMEIRA categoria ativa daquele tipo. Derivar
+ * da lista (em vez de um id fixo) garante que um novo lançamento nunca nasça com uma
+ * categoria inativa, mesmo que o padrão tenha sido desativado (F3). Com o catálogo
+ * inicial (tudo ativo) resolve para servicos/materiais/retirada, como antes.
+ */
+function categoriaPadraoDoTipo(
+  categorias: Parameters<typeof categoriasAtivasDoTipo>[0],
+  tipo: MovimentacaoTipo,
+): string {
+  return categoriasAtivasDoTipo(categorias, tipo)[0]?.id ?? "";
+}
 
 const TIPOS: { valor: MovimentacaoTipo; rotulo: string }[] = [
   { valor: "entrada", rotulo: "Entrada" },
@@ -58,13 +65,15 @@ const campoClasse =
 
 export function FormularioLancamento({ onSucesso }: { onSucesso: () => void }) {
   const acoes = useAcoes();
-  const { status } = useFinanceiro();
+  const { status, estado } = useFinanceiro();
   const toast = useToast();
 
   const [tipo, setTipo] = useState<MovimentacaoTipo>("entrada");
   const [valor, setValor] = useState("");
   const [data, setData] = useState(hojeLocal);
-  const [categoriaId, setCategoriaId] = useState(CATEGORIA_PADRAO.entrada);
+  const [categoriaId, setCategoriaId] = useState(() =>
+    categoriaPadraoDoTipo(estado.categorias, "entrada"),
+  );
   const [situacao, setSituacao] = useState<MovimentacaoStatus>("realizado");
   const [descricao, setDescricao] = useState("");
   const [forma, setForma] = useState<FormaPagamento | "">("");
@@ -80,9 +89,17 @@ export function FormularioLancamento({ onSucesso }: { onSucesso: () => void }) {
   const pronto = status === "pronto";
   const situacaoLabels = rotulosSituacao(tipo);
 
+  // Novo lançamento oferece SOMENTE categorias ativas do tipo escolhido (F3). O
+  // default (`categoriaPadraoDoTipo`) é a 1ª ativa do tipo, logo sempre coerente com
+  // esta lista — nunca uma categoria inativa.
+  const categoriasDisponiveis = useMemo(
+    () => categoriasAtivasDoTipo(estado.categorias, tipo),
+    [estado.categorias, tipo],
+  );
+
   function mudarTipo(novo: MovimentacaoTipo) {
     setTipo(novo);
-    setCategoriaId(CATEGORIA_PADRAO[novo]);
+    setCategoriaId(categoriaPadraoDoTipo(estado.categorias, novo));
   }
 
   function onSubmit(e: React.FormEvent) {
@@ -183,7 +200,7 @@ export function FormularioLancamento({ onSucesso }: { onSucesso: () => void }) {
           onChange={(e) => setCategoriaId(e.target.value)}
           className={campoClasse}
         >
-          {CATEGORIAS_PADRAO.map((c) => (
+          {categoriasDisponiveis.map((c) => (
             <option key={c.id} value={c.id}>
               {c.nome}
             </option>
