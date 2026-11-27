@@ -43,7 +43,8 @@ export type CodigoErro =
   | "ALVO_INVALIDO"
   | "RESERVA_COM_VINCULO"
   | "CATEGORIA_INEXISTENTE"
-  | "CATEGORIA_DUPLICADA";
+  | "CATEGORIA_DUPLICADA"
+  | "CATEGORIA_NOME_DUPLICADO";
 
 export type ResultadoOperacao =
   | { ok: true; estado: EstadoFinanceiro }
@@ -719,6 +720,32 @@ export function concluirOnboarding(
 
 const TIPOS_VALIDOS: readonly MovimentacaoTipo[] = ["entrada", "saida", "retirada"];
 
+/**
+ * Forma canônica de um nome de categoria para comparação de duplicidade:
+ * sem espaços nas extremidades e sem distinção de caixa (acentos preservados).
+ * Fonte ÚNICA da regra — criação e edição comparam pelo mesmo critério.
+ */
+function nomeCanonico(nome: string): string {
+  return nome.trim().toLocaleLowerCase("pt-BR");
+}
+
+/**
+ * Já existe outra categoria do MESMO tipo com este nome (forma canônica)? Considera
+ * ativas e inativas (o histórico também reserva o nome). `idIgnorar` exclui a própria
+ * categoria na edição, para permitir salvar o mesmo nome (ou variação de caixa/espaço).
+ */
+function nomeDuplicadoNoTipo(
+  categorias: readonly Categoria[],
+  tipo: MovimentacaoTipo,
+  nome: string,
+  idIgnorar?: string,
+): boolean {
+  const alvo = nomeCanonico(nome);
+  return categorias.some(
+    (c) => c.id !== idIgnorar && c.tipo === tipo && nomeCanonico(c.nome) === alvo,
+  );
+}
+
 function mapCategoria(
   e: EstadoFinanceiro,
   id: string,
@@ -744,6 +771,12 @@ export function criarCategoria(
   if (atuais.some((c) => c.id === dados.id)) {
     return erro("CATEGORIA_DUPLICADA", "Já existe uma categoria com esse id.");
   }
+  if (nomeDuplicadoNoTipo(atuais, dados.tipo, nome)) {
+    return erro(
+      "CATEGORIA_NOME_DUPLICADO",
+      "Já existe uma categoria com esse nome nesse tipo.",
+    );
+  }
   const nova: Categoria = { id: dados.id, nome, tipo: dados.tipo, ativa: true };
   return { ok: true, estado: { ...e, categorias: [...atuais, nova] } };
 }
@@ -762,6 +795,13 @@ export function editarCategoria(
   if (alteracoes.nome !== undefined) {
     const n = alteracoes.nome.trim();
     if (n === "") return erro("NOME_INVALIDO", "Dê um nome para a categoria.");
+    // Tipo é imutável: compara dentro do tipo da própria categoria, ignorando-a.
+    if (nomeDuplicadoNoTipo(e.categorias ?? [], atual.tipo, n, atual.id)) {
+      return erro(
+        "CATEGORIA_NOME_DUPLICADO",
+        "Já existe uma categoria com esse nome nesse tipo.",
+      );
+    }
     nome = n;
   }
   return { ok: true, estado: mapCategoria(e, categoriaId, (c) => ({ ...c, nome })) };

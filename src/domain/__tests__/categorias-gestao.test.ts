@@ -150,3 +150,101 @@ describe("categoriasAtivasDoTipo", () => {
     expect(categoriasAtivasDoTipo(cats, "retirada").map((c) => c.id)).toEqual(["retirada"]);
   });
 });
+
+describe("nomes duplicados por tipo (F4-B1)", () => {
+  it("criação rejeita nome duplicado no mesmo tipo", () => {
+    const r = criarCategoria(base(), { id: "x", nome: "Materiais", tipo: "saida" });
+    expect(r.ok).toBe(false);
+    if (!r.ok) expect(r.codigo).toBe("CATEGORIA_NOME_DUPLICADO");
+  });
+
+  it("criação rejeita duplicidade ignorando maiúsculas/minúsculas", () => {
+    const r = criarCategoria(base(), { id: "x", nome: "materiais", tipo: "saida" });
+    expect(r.ok).toBe(false);
+    if (!r.ok) expect(r.codigo).toBe("CATEGORIA_NOME_DUPLICADO");
+  });
+
+  it("criação rejeita duplicidade ignorando espaços externos", () => {
+    const r = criarCategoria(base(), {
+      id: "x",
+      nome: "   Materiais   ",
+      tipo: "saida",
+    });
+    expect(r.ok).toBe(false);
+    if (!r.ok) expect(r.codigo).toBe("CATEGORIA_NOME_DUPLICADO");
+  });
+
+  it("criação rejeita duplicidade mesmo contra categoria inativa", () => {
+    const desativado = desativarCategoria(base(), "materiais");
+    expect(desativado.ok).toBe(true);
+    if (desativado.ok) {
+      const r = criarCategoria(desativado.estado, {
+        id: "x",
+        nome: "Materiais",
+        tipo: "saida",
+      });
+      expect(r.ok).toBe(false);
+      if (!r.ok) expect(r.codigo).toBe("CATEGORIA_NOME_DUPLICADO");
+    }
+  });
+
+  it("permite o mesmo nome quando os tipos são diferentes", () => {
+    const r = criarCategoria(base(), { id: "x", nome: "Materiais", tipo: "entrada" });
+    expect(r.ok).toBe(true);
+    if (r.ok) {
+      expect(r.estado.categorias?.find((c) => c.id === "x")).toMatchObject({
+        nome: "Materiais",
+        tipo: "entrada",
+      });
+    }
+  });
+
+  it("edição rejeita renomear para o nome de outra categoria do mesmo tipo", () => {
+    const r = editarCategoria(base(), "materiais", { nome: "Ferramentas" });
+    expect(r.ok).toBe(false);
+    if (!r.ok) expect(r.codigo).toBe("CATEGORIA_NOME_DUPLICADO");
+  });
+
+  it("edição rejeita duplicidade mesmo contra categoria inativa do mesmo tipo", () => {
+    const desativado = desativarCategoria(base(), "ferramentas");
+    expect(desativado.ok).toBe(true);
+    if (desativado.ok) {
+      const r = editarCategoria(desativado.estado, "materiais", {
+        nome: "Ferramentas",
+      });
+      expect(r.ok).toBe(false);
+      if (!r.ok) expect(r.codigo).toBe("CATEGORIA_NOME_DUPLICADO");
+    }
+  });
+
+  it("edição permite manter o próprio nome", () => {
+    const r = editarCategoria(base(), "materiais", { nome: "Materiais" });
+    expect(r.ok).toBe(true);
+    if (r.ok) {
+      expect(r.estado.categorias?.find((c) => c.id === "materiais")?.nome).toBe(
+        "Materiais",
+      );
+    }
+  });
+
+  it("edição permite o próprio nome com diferença só de caixa/espaços externos", () => {
+    const r = editarCategoria(base(), "materiais", { nome: "  MATERIAIS " });
+    expect(r.ok).toBe(true);
+    if (r.ok) {
+      // Comparação ignora caixa/espaços, mas o nome salvo preserva o que foi digitado (trim).
+      expect(r.estado.categorias?.find((c) => c.id === "materiais")?.nome).toBe(
+        "MATERIAIS",
+      );
+    }
+  });
+
+  it("renomear para um nome novo e único continua funcionando", () => {
+    const r = editarCategoria(base(), "materiais", { nome: "Insumos e materiais" });
+    expect(r.ok).toBe(true);
+    if (r.ok) {
+      expect(r.estado.categorias?.find((c) => c.id === "materiais")?.nome).toBe(
+        "Insumos e materiais",
+      );
+    }
+  });
+});
