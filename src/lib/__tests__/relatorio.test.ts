@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import type { Movimentacao, MovimentacaoTipo } from "@/domain";
+import { CATEGORIAS_INICIAIS } from "@/domain";
+import type { Categoria, Movimentacao, MovimentacaoTipo } from "@/domain";
 import { relatorioDoPeriodo, type PeriodoRelatorio } from "../relatorio";
 
 /**
@@ -333,5 +334,139 @@ describe("relatorioDoPeriodo — resultado, consistência e período vazio", () 
     expect(r.resultado).toBe(0);
     expect(r.despesasPorCategoria).toEqual([]);
     expect(r.contagem.total).toBe(0);
+  });
+});
+
+/**
+ * Entrega 2.9 / F4-A — agrupamento state-aware por categoria.
+ *
+ * Quando o estado traz `categorias` (personalizadas e/ou inativas), cada id
+ * presente ganha fatia PRÓPRIA no detalhamento; só ids realmente fora do estado
+ * (órfãos) ou vazios colapsam em "Outros". Cálculos, totais e ordenação não mudam.
+ */
+const CATS: Categoria[] = [
+  ...CATEGORIAS_INICIAIS,
+  { id: "c-mao", nome: "Mão de obra", tipo: "saida", ativa: true },
+  { id: "c-sub", nome: "Subcontratação", tipo: "saida", ativa: true },
+  { id: "c-old", nome: "Marketing (antiga)", tipo: "saida", ativa: false }, // inativa
+];
+
+describe("relatorioDoPeriodo — agrupamento state-aware (F4-A)", () => {
+  it("1. categoria personalizada presente no estado gera agrupamento próprio", () => {
+    const r = relatorioDoPeriodo(
+      [mov({ tipo: "saida", valor: 7_000, categoriaId: "c-mao" })],
+      PERIODO,
+      CATS,
+    );
+    expect(r.despesasPorCategoria).toHaveLength(1);
+    expect(r.despesasPorCategoria[0]).toMatchObject({
+      categoriaId: "c-mao",
+      nome: "Mão de obra",
+      total: 7_000,
+      quantidade: 1,
+    });
+  });
+
+  it("2. duas personalizadas distintas permanecem separadas (não se fundem)", () => {
+    const r = relatorioDoPeriodo(
+      [
+        mov({ tipo: "saida", valor: 5_000, categoriaId: "c-mao" }),
+        mov({ tipo: "saida", valor: 3_000, categoriaId: "c-sub" }),
+      ],
+      PERIODO,
+      CATS,
+    );
+    expect(r.despesasPorCategoria).toHaveLength(2);
+    expect(r.despesasPorCategoria.map((c) => c.categoriaId)).toEqual([
+      "c-mao",
+      "c-sub",
+    ]);
+    expect(r.despesasPorCategoria.map((c) => c.nome)).toEqual([
+      "Mão de obra",
+      "Subcontratação",
+    ]);
+  });
+
+  it("3. categoria inativa com histórico mantém agrupamento e nome", () => {
+    const r = relatorioDoPeriodo(
+      [mov({ tipo: "saida", valor: 4_000, categoriaId: "c-old" })],
+      PERIODO,
+      CATS,
+    );
+    expect(r.despesasPorCategoria).toHaveLength(1);
+    expect(r.despesasPorCategoria[0]).toMatchObject({
+      categoriaId: "c-old",
+      nome: "Marketing (antiga)",
+      total: 4_000,
+      quantidade: 1,
+    });
+  });
+
+  it("4. id órfão (fora do estado) continua em 'Outros'", () => {
+    const r = relatorioDoPeriodo(
+      [mov({ tipo: "saida", valor: 2_000, categoriaId: "fantasma_999" })],
+      PERIODO,
+      CATS,
+    );
+    expect(r.despesasPorCategoria).toHaveLength(1);
+    expect(r.despesasPorCategoria[0]).toMatchObject({
+      categoriaId: "__outros__",
+      nome: "Outros",
+      total: 2_000,
+    });
+  });
+
+  it("5. id vazio continua em 'Outros'", () => {
+    const r = relatorioDoPeriodo(
+      [mov({ tipo: "saida", valor: 1_000, categoriaId: "" })],
+      PERIODO,
+      CATS,
+    );
+    expect(r.despesasPorCategoria).toHaveLength(1);
+    expect(r.despesasPorCategoria[0]).toMatchObject({
+      categoriaId: "__outros__",
+      nome: "Outros",
+      total: 1_000,
+    });
+  });
+
+  it("6. totais, ordenação e valores agregados permanecem inalterados", () => {
+    const r = relatorioDoPeriodo(
+      [
+        mov({ tipo: "saida", valor: 10_000, categoriaId: "materiais" }),
+        mov({ tipo: "saida", valor: 25_000, categoriaId: "c-mao" }), // personalizada
+        mov({ tipo: "saida", valor: 5_000, categoriaId: "fantasma" }), // órfão → Outros
+        mov({ tipo: "entrada", valor: 100_000, categoriaId: "servicos" }),
+      ],
+      PERIODO,
+      CATS,
+    );
+    // Soma das fatias == saídas pagas (sem perda nem dupla contagem).
+    const somaFatias = r.despesasPorCategoria.reduce((s, c) => s + c.total, 0);
+    expect(somaFatias).toBe(r.saidasPagas);
+    expect(r.saidasPagas).toBe(40_000);
+    expect(r.totalDespesasPagas).toBe(40_000);
+    // Ordenação por total desc, preservada.
+    expect(r.despesasPorCategoria.map((c) => [c.categoriaId, c.total])).toEqual([
+      ["c-mao", 25_000],
+      ["materiais", 10_000],
+      ["__outros__", 5_000],
+    ]);
+    // Entradas seguem fora do detalhamento de despesas.
+    expect(r.entradasRecebidas).toBe(100_000);
+  });
+
+  it("sem o parâmetro de categorias, cai nos padrões (comportamento anterior)", () => {
+    const r = relatorioDoPeriodo(
+      [
+        mov({ tipo: "saida", valor: 3_000, categoriaId: "materiais" }),
+        mov({ tipo: "saida", valor: 2_000, categoriaId: "c-mao" }), // sem catálogo → Outros
+      ],
+      PERIODO,
+    );
+    expect(r.despesasPorCategoria.map((c) => c.categoriaId)).toEqual([
+      "materiais",
+      "__outros__",
+    ]);
   });
 });

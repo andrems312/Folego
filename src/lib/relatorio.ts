@@ -23,9 +23,13 @@
  * Filtro de período: datas são strings `AAAA-MM-DD`, comparadas lexicograficamente
  * (como o resto do projeto) — inclusivo em ambas as pontas e sem conversão de fuso.
  */
-import { resolverNomeCategoria, saldoPendente, valorPago } from "@/domain";
+import {
+  CATEGORIAS_INICIAIS,
+  resolverNomeCategoria,
+  saldoPendente,
+  valorPago,
+} from "@/domain";
 import type { Categoria, Centavos, Movimentacao } from "@/domain";
-import { CATEGORIAS_PADRAO } from "@/lib/categorias";
 
 /** Intervalo de datas `AAAA-MM-DD`, inclusivo em `inicio` e `fim`. */
 export interface PeriodoRelatorio {
@@ -85,13 +89,6 @@ export interface RelatorioPeriodo {
 /** Chave canônica das categorias desconhecidas/ausentes. */
 const OUTROS = "__outros__";
 
-/**
- * Ids que ganham fatia própria no detalhamento por categoria; os demais colapsam
- * em `OUTROS`. É um CRITÉRIO DE AGRUPAMENTO (não resolução de nome) e por isso
- * segue ancorado no catálogo padrão — apenas o NOME exibido passa a vir do estado.
- */
-const IDS_CONHECIDOS = new Set(CATEGORIAS_PADRAO.map((c) => c.id));
-
 /** Verdadeiro quando `data` está dentro de [inicio, fim] (inclusivo). */
 function noPeriodo(data: string, periodo: PeriodoRelatorio): boolean {
   return data >= periodo.inicio && data <= periodo.fim;
@@ -108,6 +105,14 @@ export function relatorioDoPeriodo(
   categorias?: readonly Categoria[],
 ): RelatorioPeriodo {
   const doPeriodo = movimentacoes.filter((m) => noPeriodo(m.data, periodo));
+
+  // Ids que ganham fatia própria no detalhamento por categoria — CRITÉRIO DE
+  // AGRUPAMENTO, não resolução de nome. Baseado nas categorias do ESTADO (inclui
+  // personalizadas e inativas, preservando histórico); cai nos padrões quando o
+  // parâmetro não vem. Ids fora disso (órfãos/vazios) colapsam em `OUTROS`.
+  const idsConhecidos = new Set(
+    (categorias ?? CATEGORIAS_INICIAIS).map((c) => c.id),
+  );
 
   let entradasRecebidas = 0;
   let entradasAReceber = 0;
@@ -158,7 +163,7 @@ export function relatorioDoPeriodo(
 
     // Detalhamento por categoria: só o que foi efetivamente pago.
     if (pago > 0) {
-      const conhecida = IDS_CONHECIDOS.has(m.categoriaId);
+      const conhecida = idsConhecidos.has(m.categoriaId);
       const chave = conhecida ? m.categoriaId : OUTROS;
       const atual = porCategoria.get(chave);
       if (atual) {

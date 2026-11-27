@@ -31,6 +31,19 @@ describe("corSlotDe — cor por entidade (§4.2)", () => {
     expect(corSlotDe("desconhecida_xyz")).toBe(6);
     expect(corSlotDe("")).toBe(6);
   });
+
+  it("personalizadas distintas compartilham o slot 6 sem se fundir (F4-A)", () => {
+    // Duas categorias personalizadas diferentes usam a MESMA cor (slot 6), mas são
+    // barras SEPARADAS, com identidade e nome próprios — a cor não funde entidades.
+    const barras = barrasDespesas([
+      cat("c-mao", 5_000, 1, "Mão de obra"),
+      cat("c-sub", 3_000, 1, "Subcontratação"),
+    ]);
+    expect(barras).toHaveLength(2);
+    expect(barras.map((b) => b.corSlot)).toEqual([6, 6]); // mesma cor
+    expect(barras.map((b) => b.categoriaId)).toEqual(["c-mao", "c-sub"]); // id próprio
+    expect(barras.map((b) => b.nome)).toEqual(["Mão de obra", "Subcontratação"]); // nome próprio
+  });
 });
 
 describe("barrasDespesas — proporção e cor", () => {
