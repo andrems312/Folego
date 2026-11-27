@@ -4,16 +4,15 @@ import { useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Sheet } from "@/components/ui/sheet";
 import { useToast } from "@/components/ui/toast";
-import { formatBRL } from "@/domain";
+import { formatBRL, resolverNomeCategoria } from "@/domain";
 import type { Movimentacao } from "@/domain";
-import { nomeCategoria } from "@/lib/categorias";
 import { formatarDataLonga } from "@/lib/formato-data";
 import {
   criarGuardaEnvio,
   mensagemDeErro,
   type GuardaEnvio,
 } from "@/lib/lancamento";
-import { useAcoes } from "@/state/estado-financeiro-provider";
+import { useAcoes, useFinanceiro } from "@/state/estado-financeiro-provider";
 
 /**
  * Folha de confirmação de exclusão de uma movimentação.
@@ -52,6 +51,7 @@ function ConfirmacaoExclusao({
 }) {
   const acoes = useAcoes();
   const toast = useToast();
+  const { estado } = useFinanceiro();
   const [erro, setErro] = useState<string | null>(null);
   const [enviando, setEnviando] = useState(false);
 
@@ -87,7 +87,7 @@ function ConfirmacaoExclusao({
         </p>
         <p className="font-ui text-xs text-ink-3">
           <span className="text-ink-2">
-            {nomeCategoria(movimentacao.categoriaId)}
+            {resolverNomeCategoria(estado.categorias, movimentacao.categoriaId)}
           </span>
           {" · "}
           {formatarDataLonga(movimentacao.data)}

@@ -1,10 +1,9 @@
-import { formatBRL } from "@/domain";
-import type { FormaPagamento, Movimentacao } from "@/domain";
+import { formatBRL, resolverNomeCategoria } from "@/domain";
+import type { Categoria, FormaPagamento, Movimentacao } from "@/domain";
 import {
   descreverMovimentacao,
   type ApresentacaoMovimentacao,
 } from "@/lib/apresentacao-movimentacao";
-import { nomeCategoria } from "@/lib/categorias";
 import { cn } from "@/lib/cn";
 
 const FORMA_PAGAMENTO_LABEL: Record<FormaPagamento, string> = {
@@ -25,16 +24,18 @@ const FORMA_PAGAMENTO_LABEL: Record<FormaPagamento, string> = {
  */
 export function LinhaRazao({
   m,
+  categorias,
   onAbrir,
 }: {
   m: Movimentacao;
+  categorias?: Categoria[];
   onAbrir?: (m: Movimentacao) => void;
 }) {
   const a = descreverMovimentacao(m);
   const corValor = a.cor === "credit" ? "text-credit" : "text-debit";
 
   const meta = [
-    nomeCategoria(m.categoriaId),
+    resolverNomeCategoria(categorias, m.categoriaId),
     m.formaPagamento ? FORMA_PAGAMENTO_LABEL[m.formaPagamento] : null,
   ]
     .filter(Boolean)

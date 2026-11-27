@@ -8,12 +8,12 @@ import {
   estaQuitada,
   formatBRL,
   formatNumero,
+  resolverNomeCategoria,
   saldoPendente,
   validarValorMonetario,
   valorPago,
 } from "@/domain";
 import type { Movimentacao } from "@/domain";
-import { nomeCategoria } from "@/lib/categorias";
 import { cn } from "@/lib/cn";
 import { formatarDataLonga } from "@/lib/formato-data";
 import {
@@ -21,7 +21,7 @@ import {
   mensagemDeErro,
   type GuardaEnvio,
 } from "@/lib/lancamento";
-import { useAcoes } from "@/state/estado-financeiro-provider";
+import { useAcoes, useFinanceiro } from "@/state/estado-financeiro-provider";
 
 /**
  * Folha de registro de pagamento de uma conta (saída/retirada) com saldo pendente.
@@ -61,6 +61,7 @@ function FormularioPagamento({
 }) {
   const acoes = useAcoes();
   const toast = useToast();
+  const { estado } = useFinanceiro();
 
   // Valores de EXIBIÇÃO vindos do domínio — a UI não recalcula saldo pendente.
   const pendente = saldoPendente(movimentacao);
@@ -117,7 +118,7 @@ function FormularioPagamento({
         <p className="font-ui text-ink">{movimentacao.descricao ?? "Conta"}</p>
         <p className="font-ui text-xs text-ink-3">
           <span className="text-ink-2">
-            {nomeCategoria(movimentacao.categoriaId)}
+            {resolverNomeCategoria(estado.categorias, movimentacao.categoriaId)}
           </span>
           {" · "}
           {formatarDataLonga(movimentacao.data)}

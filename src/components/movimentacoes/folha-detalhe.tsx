@@ -2,12 +2,12 @@
 
 import { Button } from "@/components/ui/button";
 import { Sheet } from "@/components/ui/sheet";
-import { afetouSaldoReal, formatBRL } from "@/domain";
+import { afetouSaldoReal, formatBRL, resolverNomeCategoria } from "@/domain";
 import type { FormaPagamento, Movimentacao } from "@/domain";
 import { descreverMovimentacao } from "@/lib/apresentacao-movimentacao";
-import { nomeCategoria } from "@/lib/categorias";
 import { cn } from "@/lib/cn";
 import { diaDaSemana, formatarDataLonga } from "@/lib/formato-data";
+import { useFinanceiro } from "@/state/estado-financeiro-provider";
 
 const FORMA_LABEL: Record<FormaPagamento, string> = {
   pix: "Pix",
@@ -73,6 +73,7 @@ function DetalheMovimentacao({
   onEditar: (m: Movimentacao) => void;
   onExcluir: (m: Movimentacao) => void;
 }) {
+  const { estado } = useFinanceiro();
   const a = descreverMovimentacao(m);
   const podeReceber = a.status === "previsto";
   const podePagar = a.status === "a-pagar" || a.status === "parcial";
@@ -99,7 +100,10 @@ function DetalheMovimentacao({
           rotulo="Data"
           valor={`${diaDaSemana(m.data)}, ${formatarDataLonga(m.data)}`}
         />
-        <LinhaInfo rotulo="Categoria" valor={nomeCategoria(m.categoriaId)} />
+        <LinhaInfo
+          rotulo="Categoria"
+          valor={resolverNomeCategoria(estado.categorias, m.categoriaId)}
+        />
         <LinhaInfo rotulo="Descrição" valor={m.descricao ?? "—"} />
         <LinhaInfo
           rotulo="Forma de pagamento"

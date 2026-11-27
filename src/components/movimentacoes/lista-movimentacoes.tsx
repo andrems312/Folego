@@ -64,7 +64,12 @@ export function ListaMovimentacoes() {
               </h2>
               <ul className="border-t border-line-2">
                 {g.movimentacoes.map((m) => (
-                  <LinhaRazao key={m.id} m={m} onAbrir={onAbrir} />
+                  <LinhaRazao
+                    key={m.id}
+                    m={m}
+                    categorias={estado.categorias}
+                    onAbrir={onAbrir}
+                  />
                 ))}
               </ul>
             </section>
