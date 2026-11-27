@@ -77,6 +77,13 @@ export const reservaSchema = z.object({
   saldoAtual: z.number().int().nonnegative(),
 });
 
+export const categoriaSchema = z.object({
+  id: z.string().min(1),
+  nome: z.string().min(1),
+  tipo: movimentacaoTipoSchema,
+  ativa: z.boolean(),
+});
+
 export const configFinanceiraSchema = z.object({
   saldoAbertura: z.number().int(),
   margemSeguranca: z.number().int().nonnegative(),
@@ -91,6 +98,8 @@ export const estadoFinanceiroSchema = z
     config: configFinanceiraSchema,
     movimentacoes: z.array(movimentacaoSchema),
     reservas: z.array(reservaSchema),
+    // Opcional: estados v1/v2 não têm categorias (a migração para v3 as adiciona).
+    categorias: z.array(categoriaSchema).optional(),
   })
   .superRefine((e, ctx) => {
     const idsReservas = new Set(e.reservas.map((r) => r.id));
@@ -121,6 +130,17 @@ export const estadoFinanceiroSchema = z
         path: ["reservas"],
         message: "Há reservas com id duplicado.",
       });
+    }
+    // IDs de categoria únicos (quando presentes).
+    if (e.categorias) {
+      const idsCat = e.categorias.map((c) => c.id);
+      if (new Set(idsCat).size !== idsCat.length) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: ["categorias"],
+          message: "Há categorias com id duplicado.",
+        });
+      }
     }
   });
 

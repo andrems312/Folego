@@ -58,6 +58,6 @@ test("persiste o estado no localStorage (chave versionada) após hidratar", asyn
     window.localStorage.getItem("folego:estado:v1"),
   );
   expect(salvo).toBeTruthy();
-  // Após hidratar, o app regrava no formato atual (v2).
-  expect(salvo).toContain('"versao":2');
+  // Após hidratar, o app regrava no formato atual (v3).
+  expect(salvo).toContain('"versao":3');
 });

@@ -216,6 +216,8 @@ describe("gating — ações só executam no estado 'pronto'", () => {
       c.acoes.concluirOnboarding({ saldoAbertura: 0, margemSeguranca: 0 }).ok,
     ).toBe(false);
     expect(c.acoes.definirMargemSeguranca(50_000).ok).toBe(false);
+    expect(c.acoes.criarCategoria({ nome: "X", tipo: "saida" }).ok).toBe(false);
+    expect(c.acoes.desativarCategoria("materiais").ok).toBe(false);
     expect(c.commits).toHaveLength(0);
     // Nenhum id gerado => os thunks do domínio nem rodaram (gating antes do domínio).
     expect(c.idsGerados()).toBe(0);
@@ -277,5 +279,26 @@ describe("gating — ações só executam no estado 'pronto'", () => {
     if (!r.ok) expect(r.codigo).toBe("VALOR_INVALIDO");
     expect(c.commits).toHaveLength(0);
     expect(c.atual().config.margemSeguranca).toBe(0);
+  });
+
+  it("criarCategoria válido: gera o id na borda e comita", () => {
+    const c = cenario();
+    const r = c.acoes.criarCategoria({ nome: "Mão de obra", tipo: "saida" });
+    expect(r.ok).toBe(true);
+    expect(c.commits).toHaveLength(1);
+    expect(c.atual().categorias?.[0]).toMatchObject({
+      id: "id-1",
+      nome: "Mão de obra",
+      tipo: "saida",
+      ativa: true,
+    });
+  });
+
+  it("desativarCategoria inexistente NÃO comita", () => {
+    const c = cenario();
+    const r = c.acoes.desativarCategoria("materiais"); // base não tem categorias
+    expect(r.ok).toBe(false);
+    if (!r.ok) expect(r.codigo).toBe("CATEGORIA_INEXISTENTE");
+    expect(c.commits).toHaveLength(0);
   });
 });

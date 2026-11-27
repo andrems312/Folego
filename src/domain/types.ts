@@ -58,6 +58,30 @@ export interface Reserva {
   saldoAtual: Centavos;
 }
 
+/**
+ * Categoria de lançamento gerenciável pelo usuário (Entrega 2.9 / Etapa E).
+ * `tipo` separa entrada/saída/retirada; `ativa` permite ocultar sem apagar
+ * (soft-delete) — preservando o histórico de movimentações que a referenciam.
+ */
+export interface Categoria {
+  id: string;
+  nome: string;
+  tipo: MovimentacaoTipo;
+  ativa: boolean;
+}
+
+/** Dados para criar uma categoria (o id é gerado na borda). */
+export interface NovaCategoria {
+  id: string;
+  nome: string;
+  tipo: MovimentacaoTipo;
+}
+
+/** Alterações permitidas numa categoria (renomear). Tipo e id são imutáveis. */
+export interface AlteracoesCategoria {
+  nome?: string;
+}
+
 export interface ConfigFinanceira {
   /** Saldo de abertura: ponto de partida, NÃO é uma receita (ver DESIGN.md §2 regra 1). */
   saldoAbertura: Centavos;
@@ -76,6 +100,12 @@ export interface EstadoFinanceiro {
   config: ConfigFinanceira;
   movimentacoes: Movimentacao[];
   reservas: Reserva[];
+  /**
+   * Categorias gerenciáveis. Opcional por compatibilidade: estados persistidos
+   * anteriores (v1/v2) não têm o campo — a migração para v3 adiciona os padrões, e
+   * o resolvedor de nome cai nos padrões quando ausente (ver `domain/categorias.ts`).
+   */
+  categorias?: Categoria[];
 }
 
 /** Resumo consolidado — o que o dashboard consome (ver DESIGN.md §2.3). */

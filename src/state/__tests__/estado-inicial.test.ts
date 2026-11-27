@@ -8,12 +8,14 @@ import {
 import { ESTADO_INICIAL_VAZIO } from "../estado-inicial";
 
 describe("ESTADO_INICIAL_VAZIO — usuário novo (sem demo)", () => {
-  it("é um estado vazio com onboarding pendente", () => {
+  it("é um estado vazio com onboarding pendente e categorias padrão", () => {
     expect(ESTADO_INICIAL_VAZIO.config.saldoAbertura).toBe(0);
     expect(ESTADO_INICIAL_VAZIO.config.margemSeguranca).toBe(0);
     expect(ESTADO_INICIAL_VAZIO.config.onboardingConcluido).toBe(false);
     expect(ESTADO_INICIAL_VAZIO.movimentacoes).toEqual([]);
     expect(ESTADO_INICIAL_VAZIO.reservas).toEqual([]);
+    // Usuário novo já começa com as categorias padrão (gerenciáveis na Config/F).
+    expect(ESTADO_INICIAL_VAZIO.categorias?.length).toBe(6);
   });
 
   it("é válido perante a porta de validação do domínio", () => {

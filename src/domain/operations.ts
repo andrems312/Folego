@@ -9,12 +9,15 @@
 import { ehDataValida } from "./data";
 import { afetouSaldoReal, saldoPendente, valorPago } from "./movimentacao";
 import type {
+  AlteracoesCategoria,
+  Categoria,
   Centavos,
   EstadoFinanceiro,
   FormaPagamento,
   Movimentacao,
   MovimentacaoStatus,
   MovimentacaoTipo,
+  NovaCategoria,
   Reserva,
 } from "./types";
 
@@ -38,7 +41,9 @@ export type CodigoErro =
   | "ENTRADA_JA_RECEBIDA"
   | "NOME_INVALIDO"
   | "ALVO_INVALIDO"
-  | "RESERVA_COM_VINCULO";
+  | "RESERVA_COM_VINCULO"
+  | "CATEGORIA_INEXISTENTE"
+  | "CATEGORIA_DUPLICADA";
 
 export type ResultadoOperacao =
   | { ok: true; estado: EstadoFinanceiro }
@@ -700,5 +705,92 @@ export function concluirOnboarding(
         onboardingConcluido: true,
       },
     },
+  };
+}
+
+/* ======================================================================
+ * Categorias — gestão (criar / editar / desativar / reativar) — Etapa E
+ *
+ * Operações puras, validadas e atômicas. `ativa` faz o papel de remoção SUAVE
+ * (soft-delete): uma categoria desativada some dos seletores, mas continua
+ * existindo para que lançamentos antigos que a referenciam sigam legíveis — nunca
+ * se apaga uma categoria, preservando o histórico. `tipo` e `id` são imutáveis.
+ * ==================================================================== */
+
+const TIPOS_VALIDOS: readonly MovimentacaoTipo[] = ["entrada", "saida", "retirada"];
+
+function mapCategoria(
+  e: EstadoFinanceiro,
+  id: string,
+  fn: (c: Categoria) => Categoria,
+): EstadoFinanceiro {
+  const atuais = e.categorias ?? [];
+  return { ...e, categorias: atuais.map((c) => (c.id === id ? fn(c) : c)) };
+}
+
+/** Cria uma categoria ativa. Valida nome, tipo e unicidade do id. */
+export function criarCategoria(
+  e: EstadoFinanceiro,
+  dados: NovaCategoria,
+): ResultadoOperacao {
+  const nome = dados.nome.trim();
+  if (nome === "") {
+    return erro("NOME_INVALIDO", "Dê um nome para a categoria.");
+  }
+  if (!TIPOS_VALIDOS.includes(dados.tipo)) {
+    return erro("CATEGORIA_INVALIDA", "Escolha um tipo válido para a categoria.");
+  }
+  const atuais = e.categorias ?? [];
+  if (atuais.some((c) => c.id === dados.id)) {
+    return erro("CATEGORIA_DUPLICADA", "Já existe uma categoria com esse id.");
+  }
+  const nova: Categoria = { id: dados.id, nome, tipo: dados.tipo, ativa: true };
+  return { ok: true, estado: { ...e, categorias: [...atuais, nova] } };
+}
+
+/** Renomeia uma categoria (tipo e id são imutáveis). */
+export function editarCategoria(
+  e: EstadoFinanceiro,
+  categoriaId: string,
+  alteracoes: AlteracoesCategoria,
+): ResultadoOperacao {
+  const atual = (e.categorias ?? []).find((c) => c.id === categoriaId);
+  if (!atual) {
+    return erro("CATEGORIA_INEXISTENTE", "Essa categoria não existe.");
+  }
+  let nome = atual.nome;
+  if (alteracoes.nome !== undefined) {
+    const n = alteracoes.nome.trim();
+    if (n === "") return erro("NOME_INVALIDO", "Dê um nome para a categoria.");
+    nome = n;
+  }
+  return { ok: true, estado: mapCategoria(e, categoriaId, (c) => ({ ...c, nome })) };
+}
+
+/** Desativa uma categoria (soft-delete): some dos seletores, preserva o histórico. */
+export function desativarCategoria(
+  e: EstadoFinanceiro,
+  categoriaId: string,
+): ResultadoOperacao {
+  if (!(e.categorias ?? []).some((c) => c.id === categoriaId)) {
+    return erro("CATEGORIA_INEXISTENTE", "Essa categoria não existe.");
+  }
+  return {
+    ok: true,
+    estado: mapCategoria(e, categoriaId, (c) => ({ ...c, ativa: false })),
+  };
+}
+
+/** Reativa uma categoria antes desativada. */
+export function reativarCategoria(
+  e: EstadoFinanceiro,
+  categoriaId: string,
+): ResultadoOperacao {
+  if (!(e.categorias ?? []).some((c) => c.id === categoriaId)) {
+    return erro("CATEGORIA_INEXISTENTE", "Essa categoria não existe.");
+  }
+  return {
+    ok: true,
+    estado: mapCategoria(e, categoriaId, (c) => ({ ...c, ativa: true })),
   };
 }

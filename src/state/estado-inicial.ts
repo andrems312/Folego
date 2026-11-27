@@ -9,10 +9,12 @@
  * O `estadoDemo` (src/demo/fixtures.ts) continua existindo para uso EXPLÍCITO em
  * testes/demonstrações, mas não é mais carregado automaticamente.
  */
+import { CATEGORIAS_INICIAIS } from "@/domain";
 import type { EstadoFinanceiro } from "@/domain";
 
 export const ESTADO_INICIAL_VAZIO: EstadoFinanceiro = {
   config: { saldoAbertura: 0, margemSeguranca: 0, onboardingConcluido: false },
   movimentacoes: [],
   reservas: [],
+  categorias: [...CATEGORIAS_INICIAIS],
 };

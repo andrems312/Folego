@@ -10,24 +10,30 @@
 import {
   adicionarMovimentacao,
   concluirOnboarding,
+  criarCategoria,
   criarReserva,
   definirMargemSeguranca,
+  desativarCategoria,
+  editarCategoria,
   editarMovimentacao,
   editarReserva,
   excluirMovimentacao,
   excluirReserva,
   guardarNaReserva,
+  reativarCategoria,
   receberEntrada,
   registrarPagamento,
   resgatarDaReserva,
 } from "@/domain";
 import type {
+  AlteracoesCategoria,
   AlteracoesMovimentacao,
   AlteracoesReserva,
   Centavos,
   CodigoErro,
   DadosOnboarding,
   EstadoFinanceiro,
+  NovaCategoria,
   NovaMovimentacao,
   NovaReserva,
   ResultadoOperacao,
@@ -56,6 +62,14 @@ export interface Acoes {
   concluirOnboarding(dados: DadosOnboarding): ResultadoAcao;
   /** Ajusta a folga de segurança (margem) — recalcula "Livre pra usar"/Pulso ao vivo. */
   definirMargemSeguranca(valor: Centavos): ResultadoAcao;
+  /** Cria uma categoria (id gerado na borda). */
+  criarCategoria(dados: Omit<NovaCategoria, "id">): ResultadoAcao;
+  /** Renomeia uma categoria. */
+  editarCategoria(categoriaId: string, alteracoes: AlteracoesCategoria): ResultadoAcao;
+  /** Desativa (soft-delete) uma categoria, preservando o histórico. */
+  desativarCategoria(categoriaId: string): ResultadoAcao;
+  /** Reativa uma categoria antes desativada. */
+  reativarCategoria(categoriaId: string): ResultadoAcao;
 }
 
 export function criarAcoes(
@@ -104,5 +118,13 @@ export function criarAcoes(
       executar(() => concluirOnboarding(obterEstado(), dados)),
     definirMargemSeguranca: (valor) =>
       executar(() => definirMargemSeguranca(obterEstado(), valor)),
+    criarCategoria: (dados) =>
+      executar(() => criarCategoria(obterEstado(), { ...dados, id: gerarId() })),
+    editarCategoria: (categoriaId, alteracoes) =>
+      executar(() => editarCategoria(obterEstado(), categoriaId, alteracoes)),
+    desativarCategoria: (categoriaId) =>
+      executar(() => desativarCategoria(obterEstado(), categoriaId)),
+    reativarCategoria: (categoriaId) =>
+      executar(() => reativarCategoria(obterEstado(), categoriaId)),
   };
 }
