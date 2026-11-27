@@ -45,13 +45,13 @@ export function ResumoRelatorio() {
   const valido = periodoValido(periodo);
 
   const relatorio = useMemo(
-    () => relatorioDoPeriodo(estado.movimentacoes, periodo),
-    [estado.movimentacoes, periodo],
+    () => relatorioDoPeriodo(estado.movimentacoes, periodo, estado.categorias),
+    [estado.movimentacoes, periodo, estado.categorias],
   );
 
   const linhas = useMemo(
-    () => linhasDoPeriodo(estado.movimentacoes, periodo),
-    [estado.movimentacoes, periodo],
+    () => linhasDoPeriodo(estado.movimentacoes, periodo, estado.categorias),
+    [estado.movimentacoes, periodo, estado.categorias],
   );
 
   if (status === "carregando") return <EsqueletoRelatorio />;

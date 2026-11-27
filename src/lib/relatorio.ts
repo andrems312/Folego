@@ -23,9 +23,9 @@
  * Filtro de período: datas são strings `AAAA-MM-DD`, comparadas lexicograficamente
  * (como o resto do projeto) — inclusivo em ambas as pontas e sem conversão de fuso.
  */
-import { saldoPendente, valorPago } from "@/domain";
-import type { Centavos, Movimentacao } from "@/domain";
-import { CATEGORIAS_PADRAO, nomeCategoria } from "@/lib/categorias";
+import { resolverNomeCategoria, saldoPendente, valorPago } from "@/domain";
+import type { Categoria, Centavos, Movimentacao } from "@/domain";
+import { CATEGORIAS_PADRAO } from "@/lib/categorias";
 
 /** Intervalo de datas `AAAA-MM-DD`, inclusivo em `inicio` e `fim`. */
 export interface PeriodoRelatorio {
@@ -37,7 +37,7 @@ export interface PeriodoRelatorio {
 export interface DespesaCategoria {
   /** Id canônico da categoria; `OUTROS` reúne ids desconhecidos/ausentes. */
   categoriaId: string;
-  /** Nome amigável (via `nomeCategoria`). */
+  /** Nome amigável (via `resolverNomeCategoria`, a partir do estado). */
   nome: string;
   /** Soma do valor efetivamente pago das saídas desta categoria no período. */
   total: Centavos;
@@ -85,7 +85,11 @@ export interface RelatorioPeriodo {
 /** Chave canônica das categorias desconhecidas/ausentes. */
 const OUTROS = "__outros__";
 
-/** Ids de categoria reconhecidos pelo catálogo (fonte única). */
+/**
+ * Ids que ganham fatia própria no detalhamento por categoria; os demais colapsam
+ * em `OUTROS`. É um CRITÉRIO DE AGRUPAMENTO (não resolução de nome) e por isso
+ * segue ancorado no catálogo padrão — apenas o NOME exibido passa a vir do estado.
+ */
 const IDS_CONHECIDOS = new Set(CATEGORIAS_PADRAO.map((c) => c.id));
 
 /** Verdadeiro quando `data` está dentro de [inicio, fim] (inclusivo). */
@@ -101,6 +105,7 @@ function noPeriodo(data: string, periodo: PeriodoRelatorio): boolean {
 export function relatorioDoPeriodo(
   movimentacoes: readonly Movimentacao[],
   periodo: PeriodoRelatorio,
+  categorias?: readonly Categoria[],
 ): RelatorioPeriodo {
   const doPeriodo = movimentacoes.filter((m) => noPeriodo(m.data, periodo));
 
@@ -162,7 +167,9 @@ export function relatorioDoPeriodo(
       } else {
         porCategoria.set(chave, {
           categoriaId: chave,
-          nome: conhecida ? nomeCategoria(m.categoriaId) : "Outros",
+          nome: conhecida
+            ? resolverNomeCategoria(categorias, m.categoriaId)
+            : "Outros",
           total: pago,
           quantidade: 1,
         });

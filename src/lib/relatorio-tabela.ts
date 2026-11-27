@@ -10,13 +10,17 @@
  * que o resumo e o gráfico mostram agregado. Reservas não são lançamentos e não
  * aparecem aqui.
  */
-import { saldoPendente, valorPago } from "@/domain";
-import type { Centavos, Movimentacao, MovimentacaoTipo } from "@/domain";
+import { resolverNomeCategoria, saldoPendente, valorPago } from "@/domain";
+import type {
+  Categoria,
+  Centavos,
+  Movimentacao,
+  MovimentacaoTipo,
+} from "@/domain";
 import {
   descreverMovimentacao,
   type StatusApresentacao,
 } from "@/lib/apresentacao-movimentacao";
-import { nomeCategoria } from "@/lib/categorias";
 import { ordenarPorDataDesc } from "@/state/selectors";
 import type { PeriodoRelatorio } from "./relatorio";
 
@@ -43,6 +47,7 @@ export interface LinhaRelatorio {
 export function linhasDoPeriodo(
   movimentacoes: readonly Movimentacao[],
   periodo: PeriodoRelatorio,
+  categorias?: readonly Categoria[],
 ): LinhaRelatorio[] {
   const doPeriodo = movimentacoes.filter(
     (m) => m.data >= periodo.inicio && m.data <= periodo.fim,
@@ -58,7 +63,7 @@ export function linhasDoPeriodo(
       tipoLabel: a.tipoLabel,
       sinal: a.sinal,
       cor: a.cor,
-      categoria: nomeCategoria(m.categoriaId),
+      categoria: resolverNomeCategoria(categorias, m.categoriaId),
       status: a.status,
       statusLabel: a.statusLabel,
       realizado: valorPago(m),
