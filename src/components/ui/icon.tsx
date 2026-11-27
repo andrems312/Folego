@@ -16,6 +16,7 @@ export type IconName =
   | "moon"
   | "lock"
   | "alerta"
+  | "config"
   | "x";
 
 const paths: Record<IconName, React.ReactNode> = {
@@ -86,6 +87,14 @@ const paths: Record<IconName, React.ReactNode> = {
       <path d="M12 3.5l9 16H3l9-16z" />
       <path d="M12 10v4" />
       <path d="M12 17h.01" />
+    </>
+  ),
+  config: (
+    <>
+      <path d="M4 8h16" />
+      <path d="M4 16h16" />
+      <circle cx="9" cy="8" r="2.3" />
+      <circle cx="15" cy="16" r="2.3" />
     </>
   ),
   x: (

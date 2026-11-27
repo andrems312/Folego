@@ -11,6 +11,7 @@ import {
   adicionarMovimentacao,
   concluirOnboarding,
   criarReserva,
+  definirMargemSeguranca,
   editarMovimentacao,
   editarReserva,
   excluirMovimentacao,
@@ -53,6 +54,8 @@ export interface Acoes {
   excluirReserva(reservaId: string): ResultadoAcao;
   /** Conclui o onboarding: grava saldo/margem e marca o onboarding como concluído. */
   concluirOnboarding(dados: DadosOnboarding): ResultadoAcao;
+  /** Ajusta a folga de segurança (margem) — recalcula "Livre pra usar"/Pulso ao vivo. */
+  definirMargemSeguranca(valor: Centavos): ResultadoAcao;
 }
 
 export function criarAcoes(
@@ -99,5 +102,7 @@ export function criarAcoes(
       executar(() => excluirReserva(obterEstado(), reservaId)),
     concluirOnboarding: (dados) =>
       executar(() => concluirOnboarding(obterEstado(), dados)),
+    definirMargemSeguranca: (valor) =>
+      executar(() => definirMargemSeguranca(obterEstado(), valor)),
   };
 }

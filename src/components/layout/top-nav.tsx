@@ -6,7 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Icon } from "@/components/ui/icon";
 import { ThemeToggle } from "@/components/ui/theme-toggle";
 import { cn } from "@/lib/cn";
-import { ehAtivo, NAV_ITEMS } from "./nav-items";
+import { ehAtivo, NAV_CONFIG, NAV_ITEMS } from "./nav-items";
 
 /** Masthead editorial (desktop). Item ativo marcado por filete inferior. */
 export function TopNav({ onLancar }: { onLancar: () => void }) {
@@ -51,6 +51,18 @@ export function TopNav({ onLancar }: { onLancar: () => void }) {
         </nav>
 
         <div className="ml-auto flex items-center gap-2">
+          <Link
+            href={NAV_CONFIG.href}
+            aria-label={NAV_CONFIG.label}
+            aria-current={ehAtivo(pathname, NAV_CONFIG.href) ? "page" : undefined}
+            title={NAV_CONFIG.label}
+            className={cn(
+              "inline-flex h-9 w-9 items-center justify-center rounded-sm transition-colors hover:bg-surface-2 hover:text-ink",
+              ehAtivo(pathname, NAV_CONFIG.href) ? "text-ink" : "text-ink-2",
+            )}
+          >
+            <Icon name={NAV_CONFIG.icon} size={18} />
+          </Link>
           <ThemeToggle />
           <Button onClick={onLancar} tamanho="sm">
             <Icon name="plus" size={16} />

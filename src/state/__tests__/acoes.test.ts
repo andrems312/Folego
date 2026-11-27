@@ -215,6 +215,7 @@ describe("gating — ações só executam no estado 'pronto'", () => {
     expect(
       c.acoes.concluirOnboarding({ saldoAbertura: 0, margemSeguranca: 0 }).ok,
     ).toBe(false);
+    expect(c.acoes.definirMargemSeguranca(50_000).ok).toBe(false);
     expect(c.commits).toHaveLength(0);
     // Nenhum id gerado => os thunks do domínio nem rodaram (gating antes do domínio).
     expect(c.idsGerados()).toBe(0);
@@ -256,5 +257,25 @@ describe("gating — ações só executam no estado 'pronto'", () => {
     if (!r.ok) expect(r.codigo).toBe("VALOR_INVALIDO");
     expect(c.commits).toHaveLength(0);
     expect(c.atual().config.onboardingConcluido).toBeUndefined();
+  });
+
+  it("definirMargemSeguranca válido: comita e só mexe na margem", () => {
+    const c = cenario();
+    const r = c.acoes.definirMargemSeguranca(120_000);
+    expect(r.ok).toBe(true);
+    expect(c.commits).toHaveLength(1);
+    expect(c.atual().config.margemSeguranca).toBe(120_000);
+    // Não altera saldo de abertura, movimentações nem reservas.
+    expect(c.atual().config.saldoAbertura).toBe(100_000);
+    expect(totalReservas(c.atual())).toBe(80_000);
+  });
+
+  it("definirMargemSeguranca negativo NÃO comita (atomicidade)", () => {
+    const c = cenario();
+    const r = c.acoes.definirMargemSeguranca(-1);
+    expect(r.ok).toBe(false);
+    if (!r.ok) expect(r.codigo).toBe("VALOR_INVALIDO");
+    expect(c.commits).toHaveLength(0);
+    expect(c.atual().config.margemSeguranca).toBe(0);
   });
 });

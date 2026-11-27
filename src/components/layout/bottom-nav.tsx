@@ -6,11 +6,7 @@ import { usePathname } from "next/navigation";
 import { Icon } from "@/components/ui/icon";
 import type { IconName } from "@/components/ui/icon";
 import { cn } from "@/lib/cn";
-import {
-  ehAtivo,
-  NAV_ITEMS,
-  NAV_SECUNDARIAS_MOBILE,
-} from "./nav-items";
+import { ehAtivo, NAV_ITEMS, NAV_MAIS_MOBILE } from "./nav-items";
 
 function ItemBarra({
   href,
@@ -64,7 +60,7 @@ export function BottomNav({ onLancar }: { onLancar: () => void }) {
             className="absolute inset-x-0 bottom-0 rounded-t-md border-t border-line bg-surface p-2 shadow-overlay"
             style={{ paddingBottom: "max(0.75rem, env(safe-area-inset-bottom))" }}
           >
-            {NAV_SECUNDARIAS_MOBILE.map((item) => (
+            {NAV_MAIS_MOBILE.map((item) => (
               <Link
                 key={item.href}
                 href={item.href}
