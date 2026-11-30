@@ -1,9 +1,8 @@
 import { TelaConfig } from "@/components/config/tela-config";
 
 /**
- * Configurações (Entrega 2.9 / Etapa D). Folga de segurança (ajuste ao vivo),
- * aparência (tema) e dados (recomeçar do zero). Gerenciamento de categorias chega
- * na Etapa F.
+ * Configurações. Folga de segurança (ajuste ao vivo), gerenciamento de categorias,
+ * aparência (tema) e dados (recomeçar do zero).
  */
 export default function ConfigPage() {
   return (
