@@ -283,3 +283,72 @@ test("foco: abre a edição pelo detalhe e retorna à linha ao fechar (Escape)",
   await expect(page.getByRole("dialog")).toHaveCount(0);
   await expect(gatilho).toBeFocused();
 });
+
+/**
+ * Entrega 2.9 / F4-C2 — edição de movimentação histórica cuja categoria ficou
+ * inativa e sem outras ativas compatíveis do tipo. A edição (F3) preserva a
+ * categoria atual como única opção; aqui confirmamos que salvar outros campos não
+ * perde nem invalida o vínculo histórico. Não altera a implementação de edição.
+ */
+test("edição: categoria histórica inativa é preservada quando não há outras ativas do tipo", async ({
+  page,
+}) => {
+  await semearEstadoV3(page, {
+    config: { saldoAbertura: 0, margemSeguranca: 0, onboardingConcluido: true },
+    reservas: [],
+    categorias: [
+      { id: "servicos", nome: "Serviços prestados", tipo: "entrada", ativa: true },
+      { id: "impostos", nome: "Impostos", tipo: "saida", ativa: false }, // inativa, usada abaixo
+      { id: "retirada", nome: "Retirada pessoal", tipo: "retirada", ativa: true },
+      // Nenhuma outra categoria de SAÍDA ativa.
+    ],
+    movimentacoes: [
+      {
+        id: "x1",
+        tipo: "saida",
+        valor: 10_000,
+        data: "2026-03-10",
+        categoriaId: "impostos",
+        status: "pendente",
+        descricao: "Conta histórica",
+      },
+    ],
+  });
+  await page.goto("/movimentacoes");
+  const ed = await abrirEdicao(page, "Conta histórica");
+
+  const select = ed.getByLabel("Categoria");
+  // A categoria histórica inativa permanece selecionada e é a ÚNICA opção
+  // (não há outras saídas ativas para oferecer).
+  await expect(select).toHaveValue("impostos");
+  await expect(select.locator("option")).toHaveCount(1);
+  await expect(select.locator("option[value='impostos']")).toHaveCount(1);
+
+  // Salva uma alteração em outro campo sem tocar na categoria.
+  await ed.getByLabel("Descrição (opcional)").fill("Conta histórica revisada");
+  await ed.getByRole("button", { name: "Salvar alterações" }).click();
+
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await expect(page.getByText("Lançamento atualizado.")).toBeVisible();
+
+  // O vínculo histórico foi preservado (nome resolvido mesmo inativa).
+  const linha = page.locator("li", { hasText: "Conta histórica revisada" });
+  await expect(linha.getByText(/Impostos/)).toBeVisible();
+
+  // Persistência real: o estado gravado mantém a categoria histórica e a nova
+  // descrição (lido do storage; o seed deste spec é incondicional e re-semearia no
+  // reload, então verificamos o que foi efetivamente persistido).
+  const mov = await page.evaluate(() => {
+    const raw = window.localStorage.getItem("folego:estado:v1");
+    const env = raw ? JSON.parse(raw) : null;
+    return (
+      env?.estado?.movimentacoes?.find(
+        (m: { id: string }) => m.id === "x1",
+      ) ?? null
+    );
+  });
+  expect(mov).toMatchObject({
+    categoriaId: "impostos",
+    descricao: "Conta histórica revisada",
+  });
+});

@@ -276,3 +276,90 @@ test("fluxo mobile: abre pela barra inferior e cria, sem overflow", async ({
   );
   expect(overflow).toBeLessThanOrEqual(1);
 });
+
+/**
+ * Entrega 2.9 / F4-C2 — novo lançamento quando o tipo não tem categorias ativas.
+ * O domínio continua barrando (CATEGORIA_INVALIDA); aqui validamos a saída de UX:
+ * estado vazio contextual, select ausente, botão desabilitado e link para Config.
+ */
+function catsTodasInativas() {
+  return [
+    { id: "servicos", nome: "Serviços prestados", tipo: "entrada", ativa: false },
+    { id: "materiais", nome: "Materiais", tipo: "saida", ativa: false },
+    { id: "retirada", nome: "Retirada pessoal", tipo: "retirada", ativa: false },
+  ];
+}
+
+test("novo lançamento: estado vazio nos três tipos quando não há categorias ativas", async ({
+  page,
+}) => {
+  await semearEstadoV3(page, {
+    config: { saldoAbertura: 0, margemSeguranca: 0, onboardingConcluido: true },
+    reservas: [],
+    categorias: catsTodasInativas(),
+    movimentacoes: [],
+  });
+  await page.goto("/movimentacoes");
+  await abrirFolhaDesktop(page);
+  const dialog = page.getByRole("dialog");
+
+  for (const [botao, texto] of [
+    ["Entrada", "Nenhuma categoria de entrada ativa."],
+    ["Saída", "Nenhuma categoria de saída ativa."],
+    ["Retirada", "Nenhuma categoria de retirada ativa."],
+  ] as const) {
+    await dialog.getByRole("button", { name: botao, exact: true }).click();
+
+    // Estado vazio contextual ao tipo.
+    await expect(dialog.getByText(texto)).toBeVisible();
+    // O select de categoria NÃO é exibido.
+    await expect(dialog.locator("#categoria")).toHaveCount(0);
+    // "Salvar lançamento" desabilitado.
+    await expect(
+      dialog.getByRole("button", { name: "Salvar lançamento" }),
+    ).toBeDisabled();
+    // Link para Configurações aponta para /config.
+    await expect(
+      dialog.getByRole("link", { name: /Configurações/ }),
+    ).toHaveAttribute("href", "/config");
+  }
+});
+
+test("novo lançamento: alternância entre tipo sem e com categoria ativa", async ({
+  page,
+}) => {
+  await semearEstadoV3(page, {
+    config: { saldoAbertura: 0, margemSeguranca: 0, onboardingConcluido: true },
+    reservas: [],
+    categorias: [
+      { id: "servicos", nome: "Serviços prestados", tipo: "entrada", ativa: false }, // sem ativa
+      { id: "materiais", nome: "Materiais", tipo: "saida", ativa: true }, // com ativa
+      { id: "retirada", nome: "Retirada pessoal", tipo: "retirada", ativa: false },
+    ],
+    movimentacoes: [],
+  });
+  await page.goto("/movimentacoes");
+  await abrirFolhaDesktop(page);
+  const dialog = page.getByRole("dialog");
+  const salvar = dialog.getByRole("button", { name: "Salvar lançamento" });
+
+  // Entrada (tipo inicial) sem ativas: estado vazio e botão bloqueado.
+  await expect(dialog.getByText("Nenhuma categoria de entrada ativa.")).toBeVisible();
+  await expect(dialog.locator("#categoria")).toHaveCount(0);
+  await expect(salvar).toBeDisabled();
+
+  // Troca para Saída (tem ativa): select reaparece com a categoria válida; botão habilita.
+  await dialog.getByRole("button", { name: "Saída", exact: true }).click();
+  await expect(dialog.locator("#categoria")).toBeVisible();
+  await expect(
+    dialog.locator("#categoria").locator("option[value='materiais']"),
+  ).toHaveCount(1);
+  await dialog.getByLabel("Valor").fill("10,00");
+  await expect(salvar).toBeEnabled();
+
+  // Retorna para Entrada: o estado vazio e o bloqueio voltam.
+  await dialog.getByRole("button", { name: "Entrada", exact: true }).click();
+  await expect(dialog.getByText("Nenhuma categoria de entrada ativa.")).toBeVisible();
+  await expect(dialog.locator("#categoria")).toHaveCount(0);
+  await expect(salvar).toBeDisabled();
+});
