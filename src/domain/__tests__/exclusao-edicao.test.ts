@@ -171,3 +171,44 @@ describe("C — edição segura (regra 3)", () => {
     if (!r.ok) expect(r.codigo).toBe("MOVIMENTACAO_INEXISTENTE");
   });
 });
+
+/**
+ * Entrega 2.9 / G2 (L3) — categoria histórica de tipo incompatível.
+ * Uma movimentação pode conter `categoriaId` de uma categoria existente cujo `tipo`
+ * difere do tipo da movimentação (dado legado pré-F3). Isso deve ser PRESERVADO:
+ * `editarMovimentacao` nunca troca nem rejeita a categoria por incompatibilidade de
+ * tipo. Não há validação de compatibilidade de tipo — intencional.
+ */
+describe("L3 — categoria histórica de tipo incompatível é preservada na edição", () => {
+  // SAÍDA cuja categoria ("servicos") é do tipo ENTRADA — legado possível pré-F3.
+  const legada: Movimentacao = {
+    id: "leg",
+    tipo: "saida",
+    valor: 30_000,
+    data: "2026-03-10",
+    categoriaId: "servicos",
+    status: "pendente",
+  };
+
+  it("editar outro campo reenviando a mesma categoria preserva o categoriaId histórico", () => {
+    const depois = ok(
+      editarMovimentacao(estado([legada]), "leg", {
+        descricao: "Revisada",
+        categoriaId: "servicos",
+      }),
+    );
+    const m = depois.movimentacoes.find((x) => x.id === "leg");
+    expect(m?.categoriaId).toBe("servicos"); // vínculo histórico intacto
+    expect(m?.descricao).toBe("Revisada"); // outro campo atualizado
+    expect(m?.tipo).toBe("saida"); // tipo da movimentação inalterado
+  });
+
+  it("sem categoriaId nas alterações, mantém o categoriaId histórico", () => {
+    const depois = ok(
+      editarMovimentacao(estado([legada]), "leg", { descricao: "Nova desc" }),
+    );
+    const m = depois.movimentacoes.find((x) => x.id === "leg");
+    expect(m?.categoriaId).toBe("servicos");
+    expect(m?.descricao).toBe("Nova desc");
+  });
+});

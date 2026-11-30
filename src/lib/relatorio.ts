@@ -108,10 +108,14 @@ export function relatorioDoPeriodo(
 
   // Ids que ganham fatia própria no detalhamento por categoria — CRITÉRIO DE
   // AGRUPAMENTO, não resolução de nome. Baseado nas categorias do ESTADO (inclui
-  // personalizadas e inativas, preservando histórico); cai nos padrões quando o
-  // parâmetro não vem. Ids fora disso (órfãos/vazios) colapsam em `OUTROS`.
+  // personalizadas e inativas, preservando histórico); cai nos padrões quando não há
+  // categorias (ausente OU lista vazia), mesmo critério de `domain/categorias.ts`.
+  // Ids fora disso (órfãos/vazios) colapsam em `OUTROS`.
   const idsConhecidos = new Set(
-    (categorias ?? CATEGORIAS_INICIAIS).map((c) => c.id),
+    (categorias && categorias.length > 0
+      ? categorias
+      : CATEGORIAS_INICIAIS
+    ).map((c) => c.id),
   );
 
   let entradasRecebidas = 0;

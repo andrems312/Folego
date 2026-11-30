@@ -470,3 +470,69 @@ describe("relatorioDoPeriodo — agrupamento state-aware (F4-A)", () => {
     ]);
   });
 });
+
+/**
+ * Entrega 2.9 / G2 (B1) — unificação do fallback de categorias vazias.
+ * `undefined` e `[]` (ausência de categorias) caem nos padrões canônicos; um array
+ * NÃO vazio é usado como recebido. Cálculos e totais não mudam.
+ */
+describe("relatorioDoPeriodo — fallback de categorias vazias (B1)", () => {
+  it("categorias: [] reconhece os ids canônicos (não classifica tudo como 'Outros')", () => {
+    const r = relatorioDoPeriodo(
+      [mov({ tipo: "saida", valor: 5_000, categoriaId: "materiais" })],
+      PERIODO,
+      [],
+    );
+    expect(r.despesasPorCategoria).toHaveLength(1);
+    expect(r.despesasPorCategoria[0]).toMatchObject({
+      categoriaId: "materiais",
+      nome: "Materiais",
+      total: 5_000,
+    });
+  });
+
+  it("categorias ausente (undefined) usa os padrões", () => {
+    const r = relatorioDoPeriodo(
+      [mov({ tipo: "saida", valor: 3_000, categoriaId: "ferramentas" })],
+      PERIODO,
+    );
+    expect(r.despesasPorCategoria[0]).toMatchObject({
+      categoriaId: "ferramentas",
+      nome: "Ferramentas",
+      total: 3_000,
+    });
+  });
+
+  it("array NÃO vazio é usado como recebido (não cai no fallback dos padrões)", () => {
+    // Catálogo custom SEM "materiais": uma saída com "materiais" vira "Outros".
+    const r = relatorioDoPeriodo(
+      [mov({ tipo: "saida", valor: 2_000, categoriaId: "materiais" })],
+      PERIODO,
+      [{ id: "c-x", nome: "Custom X", tipo: "saida", ativa: true }],
+    );
+    expect(r.despesasPorCategoria[0]).toMatchObject({
+      categoriaId: "__outros__",
+      nome: "Outros",
+      total: 2_000,
+    });
+  });
+
+  it("com [] os totais e o agrupamento se mantêm; ids fora dos padrões caem em 'Outros'", () => {
+    const r = relatorioDoPeriodo(
+      [
+        mov({ tipo: "saida", valor: 10_000, categoriaId: "materiais" }), // padrão
+        mov({ tipo: "saida", valor: 4_000, categoriaId: "c-personalizada" }), // fora dos padrões
+      ],
+      PERIODO,
+      [],
+    );
+    expect(r.despesasPorCategoria.map((c) => [c.categoriaId, c.total])).toEqual([
+      ["materiais", 10_000],
+      ["__outros__", 4_000],
+    ]);
+    expect(r.saidasPagas).toBe(14_000);
+    expect(r.despesasPorCategoria.reduce((s, c) => s + c.total, 0)).toBe(
+      r.saidasPagas,
+    );
+  });
+});

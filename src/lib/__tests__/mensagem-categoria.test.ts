@@ -5,6 +5,7 @@ describe("mensagemCategoria — mapeador próprio de erros de categoria", () => 
   it("cobre os códigos das operações de categoria", () => {
     expect(mensagemCategoria("NOME_INVALIDO")).toMatch(/nome/i);
     expect(mensagemCategoria("CATEGORIA_NOME_DUPLICADO")).toMatch(/já existe/i);
+    expect(mensagemCategoria("CATEGORIA_DUPLICADA")).toMatch(/identificador/i);
     expect(mensagemCategoria("CATEGORIA_INEXISTENTE")).toMatch(/não existe/i);
     expect(mensagemCategoria("CATEGORIA_INVALIDA")).toMatch(/tipo/i);
     expect(mensagemCategoria("ESTADO_NAO_PRONTO")).toMatch(/carregando/i);

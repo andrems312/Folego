@@ -10,6 +10,8 @@ export function mensagemCategoria(codigo: string): string {
       return "Dê um nome para a categoria.";
     case "CATEGORIA_NOME_DUPLICADO":
       return "Já existe uma categoria com esse nome nesse tipo.";
+    case "CATEGORIA_DUPLICADA":
+      return "Não foi possível criar a categoria: já existe uma com esse identificador.";
     case "CATEGORIA_INEXISTENTE":
       return "Essa categoria não existe mais. Atualize a página e tente de novo.";
     case "CATEGORIA_INVALIDA":
