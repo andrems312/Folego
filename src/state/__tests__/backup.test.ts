@@ -98,6 +98,7 @@ describe("montarBackup / serializarBackup", () => {
     expect(r.ok).toBe(true);
     if (r.ok) {
       expect(r.schemaOriginal).toBe(VERSAO_ESTADO);
+      expect(r.exportadoEm).toBe(TS); // round-trip preserva a data
       expect(r.estado.movimentacoes).toHaveLength(1);
     }
   });
@@ -109,6 +110,7 @@ describe("lerBackup — sucesso e migração", () => {
     expect(r.ok).toBe(true);
     if (r.ok) {
       expect(r.schemaOriginal).toBe(3);
+      expect(r.exportadoEm).toBe(TS); // devolvido tal como no envelope
       expect(r.estado.categorias).toHaveLength(6);
       expect(r.estado.movimentacoes[0]?.categoriaId).toBe("materiais");
     }

@@ -26,6 +26,41 @@ import {
 } from "./persistencia";
 import { estadoInicialStore, reducer, type StatusStore } from "./reducer";
 
+/** Resultado de uma restauração: informa se o estado foi efetivamente persistido. */
+export interface ResultadoRestauracao {
+  persistido: boolean;
+}
+
+/**
+ * Núcleo PURO da restauração (testável sem React). GRAVA ANTES DE APLICAR: se a
+ * gravação lançar, aplica o estado em memória e sinaliza indisponibilidade de
+ * persistência — nunca anuncia persistência que não ocorreu. Os efeitos
+ * (gravar/aplicar/avisar) são injetados pelo provider.
+ */
+export function executarRestauracao(
+  estado: EstadoFinanceiro,
+  efeitos: {
+    gravar: (texto: string) => void;
+    aplicar: (estado: EstadoFinanceiro) => void;
+    marcarIndisponivel: (mensagem: string) => void;
+  },
+): ResultadoRestauracao {
+  let persistido = false;
+  try {
+    efeitos.gravar(serializarEstado(estado)); // grava primeiro
+    persistido = true;
+  } catch {
+    persistido = false; // storage indisponível: aplica só em memória
+  }
+  efeitos.aplicar(estado); // substitui o estado inteiro em memória (RECOMECAR)
+  if (!persistido) {
+    efeitos.marcarIndisponivel(
+      "Dados restaurados, mas não foi possível salvar neste navegador. Eles valem só nesta sessão.",
+    );
+  }
+  return { persistido };
+}
+
 interface ContextoFinanceiro {
   status: StatusStore;
   estado: EstadoFinanceiro;
@@ -36,6 +71,11 @@ interface ContextoFinanceiro {
   acoes: Acoes;
   /** Recuperação explícita a partir de dados inválidos: recomeça do zero. */
   recomecar: () => void;
+  /**
+   * Substitui o estado inteiro por um backup já validado (`lerBackup`). Grava antes
+   * de aplicar e devolve, de forma síncrona e verdadeira, se a persistência ocorreu.
+   */
+  restaurar: (estado: EstadoFinanceiro) => ResultadoRestauracao;
 }
 
 const Ctx = createContext<ContextoFinanceiro | null>(null);
@@ -110,6 +150,22 @@ export function EstadoFinanceiroProvider({
     dispatch({ type: "RECOMECAR", estado: ESTADO_INICIAL_VAZIO });
   }, []);
 
+  const restaurar = useCallback(
+    (estado: EstadoFinanceiro): ResultadoRestauracao =>
+      executarRestauracao(estado, {
+        gravar: (texto) => window.localStorage.setItem(CHAVE_ESTADO, texto),
+        aplicar: (e) => {
+          estadoRef.current = e;
+          dispatch({ type: "RECOMECAR", estado: e });
+        },
+        // Marca o storage como indisponível: o efeito de persistência (gated por
+        // `devePersistir`) deixa de gravar, não contradizendo o resultado síncrono.
+        marcarIndisponivel: (mensagem) =>
+          dispatch({ type: "PERSISTENCIA_INDISPONIVEL", mensagem }),
+      }),
+    [],
+  );
+
   const resumo = useMemo(() => resumoFinanceiro(store.estado), [store.estado]);
   // Horizonte máximo (30 dias): a série de 30 contém as de 7 e 15, que a UI obtém
   // por recorte de apresentação (src/lib/pulso.ts), sem recalcular finanças.
@@ -128,6 +184,7 @@ export function EstadoFinanceiroProvider({
       aviso: store.aviso,
       acoes,
       recomecar,
+      restaurar,
     }),
     [
       store.status,
@@ -138,6 +195,7 @@ export function EstadoFinanceiroProvider({
       projecao,
       acoes,
       recomecar,
+      restaurar,
     ],
   );
 

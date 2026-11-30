@@ -45,7 +45,14 @@ export type CodigoErroBackup =
 
 /** Resultado discriminado de `lerBackup`. Em erro, nunca devolve estado parcial. */
 export type ResultadoLeituraBackup =
-  | { ok: true; estado: EstadoFinanceiro; schemaOriginal: number }
+  | {
+      ok: true;
+      estado: EstadoFinanceiro;
+      /** Versão do schema do backup lido (antes de migrar). */
+      schemaOriginal: number;
+      /** Timestamp ISO 8601 de exportação, tal como veio no envelope (para a prévia). */
+      exportadoEm: string;
+    }
   | { ok: false; codigo: CodigoErroBackup; erro: string };
 
 function ehObjeto(v: unknown): v is Record<string, unknown> {
@@ -126,7 +133,8 @@ export function lerBackup(texto: string): ResultadoLeituraBackup {
       "O arquivo não parece um backup do Fôlego.",
     );
   }
-  if (!ehISO8601(parsed.exportadoEm)) {
+  const exportadoEm = parsed.exportadoEm;
+  if (!ehISO8601(exportadoEm)) {
     return erroBackup(
       "FORMATO_INVALIDO",
       "O backup não tem uma data de exportação válida.",
@@ -165,7 +173,7 @@ export function lerBackup(texto: string): ResultadoLeituraBackup {
   // 8-9. Porta de validação do domínio (obrigatória). Só devolve em caso de sucesso.
   try {
     const estado = carregarEstadoFinanceiro(migrado.estado);
-    return { ok: true, estado, schemaOriginal: schema };
+    return { ok: true, estado, schemaOriginal: schema, exportadoEm };
   } catch (e) {
     const detalhe =
       e instanceof EstadoInvalidoError
