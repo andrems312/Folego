@@ -27,6 +27,20 @@ describe("CATEGORIAS_INICIAIS", () => {
     expect(CATEGORIAS_INICIAIS.find((c) => c.id === "materiais")?.tipo).toBe("saida");
     expect(CATEGORIAS_INICIAIS.find((c) => c.id === "retirada")?.tipo).toBe("retirada");
   });
+
+  it("preserva exatamente os IDs canônicos, na ordem (compatibilidade histórica)", () => {
+    // Fonte canônica dos ids de categoria — não quebra dados persistidos. Ordem e
+    // conjunto são travados (não só o tamanho), substituindo a antiga garantia que
+    // vivia no catálogo estático (lib/categorias).
+    expect(CATEGORIAS_INICIAIS.map((c) => c.id)).toEqual([
+      "servicos",
+      "materiais",
+      "deslocamento",
+      "ferramentas",
+      "impostos",
+      "retirada",
+    ]);
+  });
 });
 
 describe("criarCategoria", () => {
