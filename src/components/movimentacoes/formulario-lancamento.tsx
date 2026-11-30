@@ -1,6 +1,8 @@
 "use client";
 
+import Link from "next/link";
 import { useMemo, useRef, useState } from "react";
+import { NAV_CONFIG } from "@/components/layout/nav-items";
 import { Button } from "@/components/ui/button";
 import { useToast } from "@/components/ui/toast";
 import { cn } from "@/lib/cn";
@@ -96,6 +98,11 @@ export function FormularioLancamento({ onSucesso }: { onSucesso: () => void }) {
     () => categoriasAtivasDoTipo(estado.categorias, tipo),
     [estado.categorias, tipo],
   );
+  // Sem categoria ativa para o tipo: o domínio ainda barra (CATEGORIA_INVALIDA), mas
+  // aqui oferecemos uma saída clara em vez de um select vazio e um erro só no envio.
+  const semCategoria = categoriasDisponiveis.length === 0;
+  const rotuloTipoAtual =
+    TIPOS.find((t) => t.valor === tipo)?.rotulo.toLocaleLowerCase("pt-BR") ?? tipo;
 
   function mudarTipo(novo: MovimentacaoTipo) {
     setTipo(novo);
@@ -191,21 +198,41 @@ export function FormularioLancamento({ onSucesso }: { onSucesso: () => void }) {
       </div>
 
       <div>
-        <label htmlFor="categoria" className="mb-1 block font-ui text-sm text-ink-2">
-          Categoria
-        </label>
-        <select
-          id="categoria"
-          value={categoriaId}
-          onChange={(e) => setCategoriaId(e.target.value)}
-          className={campoClasse}
-        >
-          {categoriasDisponiveis.map((c) => (
-            <option key={c.id} value={c.id}>
-              {c.nome}
-            </option>
-          ))}
-        </select>
+        {semCategoria ? (
+          <div role="group" aria-label="Categoria">
+            <p className="mb-1 font-ui text-sm text-ink-2">Categoria</p>
+            <div className="rounded-sm border border-line bg-surface-2 px-3 py-2.5 font-ui text-sm text-ink-2">
+              <p>Nenhuma categoria de {rotuloTipoAtual} ativa.</p>
+              <Link
+                href={NAV_CONFIG.href}
+                className="mt-1 inline-block rounded-sm text-forecast hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus"
+              >
+                Criar ou reativar categorias em Configurações
+              </Link>
+            </div>
+          </div>
+        ) : (
+          <>
+            <label
+              htmlFor="categoria"
+              className="mb-1 block font-ui text-sm text-ink-2"
+            >
+              Categoria
+            </label>
+            <select
+              id="categoria"
+              value={categoriaId}
+              onChange={(e) => setCategoriaId(e.target.value)}
+              className={campoClasse}
+            >
+              {categoriasDisponiveis.map((c) => (
+                <option key={c.id} value={c.id}>
+                  {c.nome}
+                </option>
+              ))}
+            </select>
+          </>
+        )}
       </div>
 
       <Segmented
@@ -263,7 +290,7 @@ export function FormularioLancamento({ onSucesso }: { onSucesso: () => void }) {
         <Button variante="secondary" type="button" onClick={onSucesso}>
           Cancelar
         </Button>
-        <Button type="submit" disabled={!pronto || enviando}>
+        <Button type="submit" disabled={!pronto || enviando || semCategoria}>
           Salvar lançamento
         </Button>
       </div>
