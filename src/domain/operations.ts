@@ -44,7 +44,9 @@ export type CodigoErro =
   | "RESERVA_COM_VINCULO"
   | "CATEGORIA_INEXISTENTE"
   | "CATEGORIA_DUPLICADA"
-  | "CATEGORIA_NOME_DUPLICADO";
+  | "CATEGORIA_NOME_DUPLICADO"
+  | "NADA_A_ESTORNAR"
+  | "RESERVA_NAO_RASTREAVEL";
 
 export type ResultadoOperacao =
   | { ok: true; estado: EstadoFinanceiro }
@@ -127,6 +129,16 @@ export function registrarPagamento(
   const novoValorPago = valorPago(mov) + valor;
   const quitada = novoValorPago >= mov.valor;
 
+  // Baixa efetiva na reserva vinculada (mesma regra de sempre: nunca além do saldo
+  // guardado). Calculada aqui para registrá-la em `reservaConsumida` e assim permitir
+  // um estorno exato (Entrega 3.1) — o valor consumido deixa de ser esquecido.
+  const reservaVinculada = mov.reservaId
+    ? e.reservas.find((r) => r.id === mov.reservaId)
+    : undefined;
+  const baixa = reservaVinculada
+    ? Math.min(valor, reservaVinculada.saldoAtual)
+    : 0;
+
   let estado: EstadoFinanceiro = {
     ...e,
     movimentacoes: e.movimentacoes.map((m) =>
@@ -135,20 +147,20 @@ export function registrarPagamento(
             ...m,
             valorPago: novoValorPago,
             status: quitada ? ("realizado" as const) : ("pendente" as const),
+            // Só rastreia quando há vínculo; acumula entre pagamentos parciais.
+            ...(mov.reservaId
+              ? { reservaConsumida: (m.reservaConsumida ?? 0) + baixa }
+              : {}),
           }
         : m,
     ),
   };
 
-  if (mov.reservaId) {
-    const reserva = estado.reservas.find((r) => r.id === mov.reservaId);
-    if (reserva) {
-      const baixa = Math.min(valor, reserva.saldoAtual);
-      estado = mapReserva(estado, reserva.id, (r) => ({
-        ...r,
-        saldoAtual: r.saldoAtual - baixa,
-      }));
-    }
+  if (reservaVinculada && baixa > 0) {
+    estado = mapReserva(estado, reservaVinculada.id, (r) => ({
+      ...r,
+      saldoAtual: r.saldoAtual - baixa,
+    }));
   }
 
   return { ok: true, estado };
@@ -608,6 +620,107 @@ export function receberEntrada(
       ),
     },
   };
+}
+
+/* ======================================================================
+ * Estorno — desfazer pagamento/recebimento (Entrega 3.1)
+ *
+ * Reverte de forma TOTAL e atômica uma ação que já afetou o saldo real
+ * (complemento exato de `excluirMovimentacao`): entrada recebida volta a prevista;
+ * conta/retirada paga (parcial ou totalmente) volta a pendente, com `valorPago` e
+ * `reservaConsumida` zerados, devolvendo à reserva vinculada EXATAMENTE o valor
+ * rastreado como consumido. Não cria lançamento espelho nem ledger — a própria
+ * movimentação é preservada, apenas volta ao estado anterior ao pagamento.
+ * ==================================================================== */
+
+/**
+ * Desfaz o pagamento/recebimento de uma movimentação. Valida tudo ANTES de alterar
+ * qualquer estado (atomicidade): existência; se de fato afetou o saldo; e, para conta
+ * vinculada, se o consumo da reserva é rastreável. Um registro legado vinculado (pago
+ * antes do rastreador existir) é bloqueado com `RESERVA_NAO_RASTREAVEL` em vez de
+ * adivinhar quanto devolver à reserva.
+ */
+export function estornarMovimentacao(
+  e: EstadoFinanceiro,
+  movimentacaoId: string,
+): ResultadoOperacao {
+  const mov = e.movimentacoes.find((m) => m.id === movimentacaoId);
+  if (!mov) {
+    return erro("MOVIMENTACAO_INEXISTENTE", "A movimentação informada não existe.");
+  }
+  if (!afetouSaldoReal(mov)) {
+    return erro(
+      "NADA_A_ESTORNAR",
+      "Esta movimentação não tem pagamento nem recebimento para desfazer.",
+    );
+  }
+
+  // Entrada recebida: reversão trivial — volta a prevista (sem valorPago, sem reserva).
+  if (mov.tipo === "entrada") {
+    return {
+      ok: true,
+      estado: {
+        ...e,
+        movimentacoes: e.movimentacoes.map((m) =>
+          m.id === movimentacaoId ? { ...m, status: "pendente" as const } : m,
+        ),
+      },
+    };
+  }
+
+  // Conta/retirada paga. `reservaConsumida` ausente/null com vínculo = histórico sem
+  // rastreamento: o quanto saiu da reserva é irrecuperável, então bloqueia.
+  const temVinculo = mov.reservaId != null;
+  const consumoRastreado = mov.reservaConsumida;
+  if (temVinculo && (consumoRastreado === undefined || consumoRastreado === null)) {
+    return erro(
+      "RESERVA_NAO_RASTREAVEL",
+      "Esta conta foi paga numa versão anterior do app e não registramos quanto saiu da reserva. Para não deixar a reserva incorreta, não é possível desfazer automaticamente.",
+    );
+  }
+
+  const consumo = consumoRastreado ?? 0;
+
+  // Defensivo (integridade): há consumo a devolver, mas a reserva vinculada não existe.
+  // Não ocorre em estado válido (o schema rejeita vínculo órfão e `excluirReserva`
+  // impede excluir reserva vinculada); se ocorresse, desfazer sem creditar o valor
+  // comprometeria a integridade financeira — então recusamos explicitamente.
+  let reservaParaCreditar: Reserva | undefined;
+  if (temVinculo && consumo > 0) {
+    reservaParaCreditar = e.reservas.find((r) => r.id === mov.reservaId);
+    if (!reservaParaCreditar) {
+      return erro(
+        "VINCULO_INVALIDO",
+        "A conta está vinculada a uma reserva que não existe; não é possível desfazer com segurança.",
+      );
+    }
+  }
+
+  // --- Tudo validado: constrói o novo estado imutável. ---
+  // Só introduz `reservaConsumida: 0` onde o campo já existia (não polui contas sem rastreador).
+  const zeraConsumo = consumoRastreado !== undefined && consumoRastreado !== null;
+  let estado: EstadoFinanceiro = {
+    ...e,
+    movimentacoes: e.movimentacoes.map((m) =>
+      m.id === movimentacaoId
+        ? {
+            ...m,
+            valorPago: 0,
+            status: "pendente" as const,
+            ...(zeraConsumo ? { reservaConsumida: 0 } : {}),
+          }
+        : m,
+    ),
+  };
+
+  if (reservaParaCreditar) {
+    estado = mapReserva(estado, reservaParaCreditar.id, (r) => ({
+      ...r,
+      saldoAtual: r.saldoAtual + consumo,
+    }));
+  }
+
+  return { ok: true, estado };
 }
 
 /* ======================================================================

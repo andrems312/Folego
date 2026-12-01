@@ -21,7 +21,8 @@
   /* Tinta / texto */
   --ink: #1a1a17;
   --ink-2: #4a4842;
-  --ink-3: #6e6b61;
+  /* Escurecido de #6e6b61 para atingir WCAG AA (≥4.5:1) também sobre surface-2 (A11y 3.2-B). */
+  --ink-3: #67645b;
   --ink-inverse: #f7f4ec;
 
   /* Filetes */
@@ -31,7 +32,8 @@
   /* Semântica do dinheiro */
   --credit: #2f6b4f;
   --debit: #9e2b25;
-  --committed: #8a8778;
+  /* Escurecido de #8a8778 para WCAG AA (≥4.5:1) no valor "comprometido" sobre paper/surface (A11y 3.2-B). */
+  --committed: #6a6757;
   --forecast: #2e5e8f;
 
   /* Status */

@@ -42,6 +42,21 @@ export interface Movimentacao {
    * `valorPago === valor` (conta quitada). Ausente => modelo atômico (ver `movimentacao.ts`).
    */
   valorPago?: Centavos | null;
+  /**
+   * Quanto esta conta já drenou da reserva vinculada, em centavos (suporte a
+   * estorno exato — Entrega 3.1). Acumulado por `registrarPagamento` com a mesma
+   * `baixa = min(valor, saldoAtual)` aplicada à reserva; zerado por `estornarMovimentacao`.
+   *
+   * Semântica dos três casos (NÃO confundir ausência com zero):
+   *  - ausente/`null`: histórico SEM rastreamento (pagamento registrado antes desta
+   *    feature). O quanto saiu da reserva é desconhecido e irrecuperável — o estorno
+   *    de uma conta vinculada assim é bloqueado (`RESERVA_NAO_RASTREAVEL`).
+   *  - `0`: consumo conhecido e igual a zero (ex.: paga com a reserva vazia). O estorno
+   *    procede e não altera a reserva.
+   *  - `> 0`: consumo conhecido; o estorno devolve exatamente este valor à reserva.
+   * Invariante (validação de fronteira): `reservaConsumida <= valorPago`.
+   */
+  reservaConsumida?: Centavos | null;
   formaPagamento?: FormaPagamento | null;
   /** Vínculo opcional com uma reserva (anti-dupla-contagem, ver DESIGN.md §2.4). */
   reservaId?: string | null;

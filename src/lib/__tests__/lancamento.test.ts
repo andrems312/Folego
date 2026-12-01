@@ -141,6 +141,21 @@ describe("mensagemDeErro", () => {
     }
   });
 
+  it("mapeia os erros de estorno (Entrega 3.1) em linguagem simples", () => {
+    const padrao = mensagemDeErro("QUALQUER_OUTRO");
+    const nada = mensagemDeErro("NADA_A_ESTORNAR");
+    const legado = mensagemDeErro("RESERVA_NAO_RASTREAVEL");
+    expect(nada).toMatch(/desfazer/i);
+    expect(nada).not.toBe(padrao);
+    expect(legado).toMatch(/versão anterior/i);
+    expect(legado).toMatch(/reserva/i);
+    expect(legado).not.toBe(padrao);
+    // Sem jargão/códigos internos nem promessa de correção automática.
+    for (const msg of [nada, legado]) {
+      expect(msg).not.toMatch(/undefined|null|RESERVA_NAO|NADA_A|automaticamente/i);
+    }
+  });
+
   it("mapeia os erros de edição e exclusão (Entrega 2.5)", () => {
     expect(mensagemDeErro("MOVIMENTACAO_COM_PAGAMENTO")).toMatch(
       /não pode ser excluída/i,

@@ -33,6 +33,7 @@ export function FolhaDetalhe({
   onPagar,
   onEditar,
   onExcluir,
+  onEstornar,
 }: {
   movimentacao: Movimentacao | null;
   onFechar: () => void;
@@ -40,6 +41,7 @@ export function FolhaDetalhe({
   onPagar: (m: Movimentacao) => void;
   onEditar: (m: Movimentacao) => void;
   onExcluir: (m: Movimentacao) => void;
+  onEstornar: (m: Movimentacao) => void;
 }) {
   return (
     <Sheet
@@ -54,6 +56,7 @@ export function FolhaDetalhe({
           onPagar={onPagar}
           onEditar={onEditar}
           onExcluir={onExcluir}
+          onEstornar={onEstornar}
         />
       )}
     </Sheet>
@@ -66,18 +69,25 @@ function DetalheMovimentacao({
   onPagar,
   onEditar,
   onExcluir,
+  onEstornar,
 }: {
   m: Movimentacao;
   onReceber: (m: Movimentacao) => void;
   onPagar: (m: Movimentacao) => void;
   onEditar: (m: Movimentacao) => void;
   onExcluir: (m: Movimentacao) => void;
+  onEstornar: (m: Movimentacao) => void;
 }) {
   const { estado } = useFinanceiro();
   const a = descreverMovimentacao(m);
   const podeReceber = a.status === "previsto";
   const podePagar = a.status === "a-pagar" || a.status === "parcial";
+  // Estornar é o complemento exato de excluir: só o que já afetou o saldo real pode
+  // ser desfeito (e, por isso, não pode ser excluído). O domínio é a defesa final.
   const podeExcluir = !afetouSaldoReal(m);
+  const podeEstornar = afetouSaldoReal(m);
+  const rotuloEstorno =
+    m.tipo === "entrada" ? "Desfazer recebimento" : "Desfazer pagamento";
   const corValor = a.cor === "credit" ? "text-credit" : "text-debit";
   const situacao =
     a.status === "parcial"
@@ -125,6 +135,11 @@ function DetalheMovimentacao({
         <Button variante="secondary" type="button" onClick={() => onEditar(m)}>
           Editar
         </Button>
+        {podeEstornar && (
+          <Button variante="danger" type="button" onClick={() => onEstornar(m)}>
+            {rotuloEstorno}
+          </Button>
+        )}
         {podeExcluir && (
           <Button variante="danger" type="button" onClick={() => onExcluir(m)}>
             Excluir

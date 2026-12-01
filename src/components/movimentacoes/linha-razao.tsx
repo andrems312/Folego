@@ -70,9 +70,10 @@ export function LinhaRazao({
         <button
           type="button"
           onClick={() => onAbrir(m)}
-          aria-label={`Abrir detalhes: ${m.descricao ?? a.tipoLabel}`}
           className="flex w-full items-baseline justify-between gap-4 rounded-sm py-3 text-left transition-colors hover:bg-surface-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus"
         >
+          {/* Nome acessível = ação + todo o texto visível (WCAG 2.5.3 — Label in Name). */}
+          <span className="sr-only">Abrir detalhes: </span>
           {conteudo}
         </button>
       </li>

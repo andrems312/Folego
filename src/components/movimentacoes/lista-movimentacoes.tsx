@@ -9,6 +9,7 @@ import { prepararMovimentacoes, type FiltroTipo } from "@/state/selectors";
 import { FiltroTipoMovimentacao } from "./filtro-tipo";
 import { FolhaDetalhe } from "./folha-detalhe";
 import { FolhaEdicao } from "./folha-edicao";
+import { FolhaEstorno } from "./folha-estorno";
 import { FolhaExclusao } from "./folha-exclusao";
 import { FolhaPagamento } from "./folha-pagamento";
 import { FolhaRecebimento } from "./folha-recebimento";
@@ -28,6 +29,7 @@ export function ListaMovimentacoes() {
   const [pagando, setPagando] = useState<Movimentacao | null>(null);
   const [excluindo, setExcluindo] = useState<Movimentacao | null>(null);
   const [editando, setEditando] = useState<Movimentacao | null>(null);
+  const [estornando, setEstornando] = useState<Movimentacao | null>(null);
 
   const grupos = useMemo(
     () => prepararMovimentacoes(estado.movimentacoes, filtro),
@@ -96,6 +98,10 @@ export function ListaMovimentacoes() {
           setDetalhe(null);
           setExcluindo(m);
         }}
+        onEstornar={(m) => {
+          setDetalhe(null);
+          setEstornando(m);
+        }}
       />
       <FolhaRecebimento
         movimentacao={recebendo}
@@ -108,6 +114,10 @@ export function ListaMovimentacoes() {
       <FolhaExclusao
         movimentacao={excluindo}
         onFechar={() => setExcluindo(null)}
+      />
+      <FolhaEstorno
+        movimentacao={estornando}
+        onFechar={() => setEstornando(null)}
       />
       <FolhaEdicao
         movimentacao={editando}

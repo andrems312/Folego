@@ -64,9 +64,10 @@ export function LinhaReserva({
         <button
           type="button"
           onClick={() => onAbrir(reserva)}
-          aria-label={`Abrir reserva: ${reserva.nome}`}
           className="block w-full rounded-sm py-4 text-left transition-colors hover:bg-surface-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus"
         >
+          {/* Nome acessível = ação + todo o texto visível (WCAG 2.5.3 — Label in Name). */}
+          <span className="sr-only">Abrir reserva: </span>
           {conteudo}
         </button>
       </li>

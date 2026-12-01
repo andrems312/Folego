@@ -17,6 +17,7 @@ import {
   editarCategoria,
   editarMovimentacao,
   editarReserva,
+  estornarMovimentacao,
   excluirMovimentacao,
   excluirReserva,
   guardarNaReserva,
@@ -51,6 +52,8 @@ export interface Acoes {
   adicionar(dados: Omit<NovaMovimentacao, "id">): ResultadoAcao;
   receber(movimentacaoId: string): ResultadoAcao;
   registrarPagamento(movimentacaoId: string, valor: Centavos): ResultadoAcao;
+  /** Desfaz o pagamento/recebimento de uma movimentação (Entrega 3.1). */
+  estornar(movimentacaoId: string): ResultadoAcao;
   editar(movimentacaoId: string, alteracoes: AlteracoesMovimentacao): ResultadoAcao;
   excluir(movimentacaoId: string): ResultadoAcao;
   guardarEmReserva(reservaId: string, valor: Centavos): ResultadoAcao;
@@ -101,6 +104,7 @@ export function criarAcoes(
     receber: (id) => executar(() => receberEntrada(obterEstado(), id)),
     registrarPagamento: (id, valor) =>
       executar(() => registrarPagamento(obterEstado(), id, valor)),
+    estornar: (id) => executar(() => estornarMovimentacao(obterEstado(), id)),
     editar: (id, alteracoes) =>
       executar(() => editarMovimentacao(obterEstado(), id, alteracoes)),
     excluir: (id) => executar(() => excluirMovimentacao(obterEstado(), id)),

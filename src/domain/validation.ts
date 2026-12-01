@@ -35,6 +35,7 @@ export const movimentacaoSchema = z
     categoriaId: z.string().min(1),
     status: movimentacaoStatusSchema,
     valorPago: z.number().int().nonnegative().nullish(),
+    reservaConsumida: z.number().int().nonnegative().nullish(),
     formaPagamento: formaPagamentoSchema.nullish(),
     reservaId: z.string().min(1).nullish(),
     descricao: z.string().nullish(),
@@ -66,6 +67,18 @@ export const movimentacaoSchema = z
             message: "Conta não quitada deve ter status 'pendente'.",
           });
         }
+      }
+    }
+    // Rastreador de estorno (Entrega 3.1): não se pode ter drenado da reserva mais do
+    // que foi efetivamente pago. Só compara quando ambos estão definidos; registros
+    // antigos sem `reservaConsumida` continuam válidos.
+    if (m.reservaConsumida != null && m.valorPago != null) {
+      if (m.reservaConsumida > m.valorPago) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: ["reservaConsumida"],
+          message: "reservaConsumida não pode exceder o valor já pago.",
+        });
       }
     }
   });

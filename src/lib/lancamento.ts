@@ -109,6 +109,12 @@ export function mensagemDeErro(codigo: string): string {
       return "O valor é maior do que falta pagar nessa conta.";
     case "VINCULO_INVALIDO":
       return "A reserva vinculada a essa conta não existe mais. Revise o vínculo e tente de novo.";
+    // Estorno (Entrega 3.1) — erros reais de `estornarMovimentacao`. A regra vive no
+    // domínio; aqui só a apresentação, em linguagem simples.
+    case "NADA_A_ESTORNAR":
+      return "Essa movimentação não tem pagamento nem recebimento para desfazer.";
+    case "RESERVA_NAO_RASTREAVEL":
+      return "Esse pagamento foi feito numa versão anterior do app, e não dá para saber com segurança quanto saiu da reserva. Por isso ele não pode ser desfeito por aqui.";
     // Edição e exclusão (Entrega 2.5) — erros reais de `editarMovimentacao` e
     // `excluirMovimentacao`. A regra vive no domínio; aqui só a apresentação.
     case "MOVIMENTACAO_COM_PAGAMENTO":

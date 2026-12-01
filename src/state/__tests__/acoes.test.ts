@@ -205,6 +205,7 @@ describe("gating — ações só executam no estado 'pronto'", () => {
     const c = cenario({ estaPronto: () => false });
     expect(c.acoes.receber("x").ok).toBe(false);
     expect(c.acoes.registrarPagamento("x", 100).ok).toBe(false);
+    expect(c.acoes.estornar("x").ok).toBe(false);
     expect(c.acoes.editar("x", { valor: 100 }).ok).toBe(false);
     expect(c.acoes.excluir("x").ok).toBe(false);
     expect(c.acoes.guardarEmReserva("r1", 100).ok).toBe(false);
@@ -299,6 +300,134 @@ describe("gating — ações só executam no estado 'pronto'", () => {
     const r = c.acoes.desativarCategoria("materiais"); // base não tem categorias
     expect(r.ok).toBe(false);
     if (!r.ok) expect(r.codigo).toBe("CATEGORIA_INEXISTENTE");
+    expect(c.commits).toHaveLength(0);
+  });
+});
+
+describe("ação estornar — integração com o domínio (Entrega 3.1)", () => {
+  /** Cria uma conta paga pela via real (gera o rastreador de reserva no domínio). */
+  function contaPaga(reservaId?: string) {
+    const c = cenario();
+    c.acoes.adicionar({
+      tipo: "saida",
+      valor: 30_000,
+      data: "2026-03-10",
+      categoriaId: "materiais",
+      status: "pendente",
+      ...(reservaId ? { reservaId } : {}),
+    });
+    const id = c.atual().movimentacoes[0]!.id;
+    c.acoes.registrarPagamento(id, 30_000);
+    return { c, id };
+  }
+
+  it("expõe `estornar` no contrato público do store", () => {
+    const c = cenario();
+    expect(typeof c.acoes.estornar).toBe("function");
+  });
+
+  it("estorno válido atualiza o estado e comita uma vez", () => {
+    const { c, id } = contaPaga();
+    expect(saldoReal(c.atual())).toBe(70_000);
+    const antes = c.commits.length;
+    const r = c.acoes.estornar(id);
+    expect(r.ok).toBe(true);
+    expect(c.commits.length).toBe(antes + 1); // comitou o novo estado
+    expect(saldoReal(c.atual())).toBe(100_000); // saldo devolvido
+    expect(c.atual().movimentacoes[0]?.status).toBe("pendente");
+  });
+
+  it("estorno de conta vinculada devolve o consumido à reserva", () => {
+    // reserva r1 começa com 80.000; paga 30.000 vinculada → baixa 30.000 (reserva 50.000)
+    const { c, id } = contaPaga("r1");
+    expect(totalReservas(c.atual())).toBe(50_000);
+    const r = c.acoes.estornar(id);
+    expect(r.ok).toBe(true);
+    expect(totalReservas(c.atual())).toBe(80_000); // restaurada
+  });
+
+  it("MOVIMENTACAO_INEXISTENTE é propagado e não comita", () => {
+    const c = cenario();
+    const r = c.acoes.estornar("nao-existe");
+    expect(r.ok).toBe(false);
+    if (!r.ok) expect(r.codigo).toBe("MOVIMENTACAO_INEXISTENTE");
+    expect(c.commits).toHaveLength(0);
+  });
+
+  it("NADA_A_ESTORNAR (sem pagamento) é propagado e não comita", () => {
+    const c = cenario();
+    c.acoes.adicionar({
+      tipo: "saida",
+      valor: 10_000,
+      data: "2026-03-10",
+      categoriaId: "materiais",
+      status: "pendente",
+    });
+    const id = c.atual().movimentacoes[0]!.id;
+    const antes = c.commits.length;
+    const r = c.acoes.estornar(id);
+    expect(r.ok).toBe(false);
+    if (!r.ok) expect(r.codigo).toBe("NADA_A_ESTORNAR");
+    expect(c.commits).toHaveLength(antes); // nenhum commit novo
+  });
+
+  it("RESERVA_NAO_RASTREAVEL (legado vinculado) é propagado e o estado fica intacto", () => {
+    const c = cenario({
+      inicial: {
+        reservas: [{ id: "r1", nome: "Impostos", saldoAtual: 2_000 }],
+        movimentacoes: [
+          {
+            id: "legado",
+            tipo: "saida",
+            valor: 30_000,
+            data: "2026-03-10",
+            categoriaId: "materiais",
+            status: "pendente",
+            valorPago: 8_000,
+            reservaId: "r1",
+            // sem reservaConsumida
+          },
+        ],
+      },
+    });
+    const r = c.acoes.estornar("legado");
+    expect(r.ok).toBe(false);
+    if (!r.ok) expect(r.codigo).toBe("RESERVA_NAO_RASTREAVEL");
+    expect(c.commits).toHaveLength(0);
+    expect(c.atual().movimentacoes[0]?.valorPago).toBe(8_000); // intacto
+    expect(totalReservas(c.atual())).toBe(2_000); // reserva intacta
+  });
+
+  it("VINCULO_INVALIDO (consumo rastreado mas reserva ausente) é propagado, sem commit", () => {
+    const c = cenario({
+      inicial: {
+        reservas: [], // a reserva vinculada não existe
+        movimentacoes: [
+          {
+            id: "orf",
+            tipo: "saida",
+            valor: 30_000,
+            data: "2026-03-10",
+            categoriaId: "materiais",
+            status: "pendente",
+            valorPago: 8_000,
+            reservaConsumida: 8_000,
+            reservaId: "rX",
+          },
+        ],
+      },
+    });
+    const r = c.acoes.estornar("orf");
+    expect(r.ok).toBe(false);
+    if (!r.ok) expect(r.codigo).toBe("VINCULO_INVALIDO");
+    expect(c.commits).toHaveLength(0);
+  });
+
+  it("respeita o gate: fora de 'pronto' retorna ESTADO_NAO_PRONTO e não comita", () => {
+    const c = cenario({ estaPronto: () => false });
+    const r = c.acoes.estornar("qualquer");
+    expect(r.ok).toBe(false);
+    if (!r.ok) expect(r.codigo).toBe("ESTADO_NAO_PRONTO");
     expect(c.commits).toHaveLength(0);
   });
 });
